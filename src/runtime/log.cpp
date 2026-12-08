@@ -8,12 +8,24 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <mutex>
 #include <thread>
 #include <vector>
 
 static LogLevel g_level = LogLevel::Info;
 static std::mutex g_logMutex;
+static FILE* g_logFile = nullptr;
+
+void setLogFile(const char* path) {
+  std::lock_guard lk(g_logMutex);
+  if (g_logFile) fclose(g_logFile);
+#ifdef _WIN32
+  g_logFile = path ? _wfopen(std::filesystem::u8path(path).c_str(), L"w") : nullptr;  // path is UTF-8
+#else
+  g_logFile = path ? fopen(path, "w") : nullptr;
+#endif
+}
 
 void setLogLevel(LogLevel level) { g_level = level; }
 bool logEnabled(LogLevel level) { return level >= g_level; }
@@ -31,6 +43,10 @@ void logf(LogLevel level, const char* fmt, ...) {
   std::lock_guard lk(g_logMutex);
   fprintf(stderr, "[%7lld %s] %s\n", (long long)ms, names[(int)level], buf);
   fflush(stderr);
+  if (g_logFile) {
+    fprintf(g_logFile, "[%7lld %s] %s\n", (long long)ms, names[(int)level], buf);
+    fflush(g_logFile);
+  }
 }
 
 namespace guest {

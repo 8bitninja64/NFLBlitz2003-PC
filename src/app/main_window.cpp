@@ -7,6 +7,7 @@
 #include "log.h"
 #include "first_start.h"
 #include "pad_glyphs.h"
+#include "prepare.h"
 #include "test_pad.h"
 #include "update_check.h"
 #include "frame_shot.h"
@@ -186,7 +187,21 @@ static void auroraLog(AuroraLogLevel level, const char* module, const char* mess
   if (level == LOG_FATAL) abort();
 }
 
+// RecompLauncher passes the game's data folder ({install}/recompdata): everything the game writes
+// (settings, memory card, the compiled game code, caches, logs) goes there instead.
+static const char* launcherDataDir() {
+  const char* d = getenv("RECOMPLAUNCHER_DATA");
+  return d && *d ? d : nullptr;
+}
+
 static std::string userDataDir() {
+  if (const char* data = launcherDataDir()) {
+    std::string dir = data;
+    while (dir.size() > 1 && (dir.back() == '/' || dir.back() == '\\')) dir.pop_back();
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::u8path(dir), ec);
+    return dir;
+  }
 #ifdef _WIN32
   const char* base = getenv("APPDATA");
   std::string dir = std::string(base ? base : ".") + "/NFL Blitz 2003";
@@ -205,6 +220,31 @@ static std::string userDataDir() {
   std::error_code ec;
   std::filesystem::create_directories(std::filesystem::u8path(dir), ec);
   return dir;
+}
+
+// Aurora's shader caches: under the launcher in {data}/cache (left out of save backups), else in the
+// user data folder as before.
+static std::string cacheDir() {
+  if (!launcherDataDir()) return userDataDir();
+  std::string dir = userDataDir() + "/cache";
+  std::error_code ec;
+  std::filesystem::create_directories(std::filesystem::u8path(dir), ec);
+  return dir;
+}
+
+// Under the launcher the log also goes to {data}/logs/NFLBlitz2003.log (the last three runs kept),
+// which the launcher shows and sends with a crash report.
+static void openLauncherLog() {
+  if (!launcherDataDir()) return;
+  namespace fs = std::filesystem;
+  std::error_code ec;
+  fs::path dir = fs::u8path(userDataDir()) / "logs";
+  fs::create_directories(dir, ec);
+  fs::remove(dir / "NFLBlitz2003-2.log", ec);
+  fs::rename(dir / "NFLBlitz2003-1.log", dir / "NFLBlitz2003-2.log", ec);
+  fs::rename(dir / "NFLBlitz2003.log", dir / "NFLBlitz2003-1.log", ec);
+  auto u8 = (dir / "NFLBlitz2003.log").u8string();
+  setLogFile(reinterpret_cast<const char*>(u8.c_str()));
 }
 
 // The game's folder (UTF-8): the remembered disc belongs to one copy of the game.
@@ -524,8 +564,14 @@ static void invalidateShaderCachesOnUpdate(const std::string& dir) {
 int main(int argc, char** argv) {
   g_argc = argc;
   g_argv = argv;
+  if (prepare::requested(argc, argv)) {  // RecompLauncher's setup step: compile the game code, no window
+    guest::BootOptions boot;
+    boot.userDir = userDataDir();
+    return prepare::run(argc, argv, boot);
+  }
+  openLauncherLog();
   update::cleanup();  // the files the last update replaced
-  invalidateShaderCachesOnUpdate(userDataDir());
+  invalidateShaderCachesOnUpdate(cacheDir());
   settings::load(userDataDir() + "/settings.ini");
   settings::Settings& st = settings::get();
   guest::BootOptions boot;
@@ -543,6 +589,13 @@ int main(int argc, char** argv) {
 
   AuroraConfig config{};
   config.appName = "NFL Blitz 2003";
+  // Under the launcher Aurora's memory card and pad mappings go to {data}, its caches to {data}/cache
+  // (otherwise both stay in the user data folder, SDL's default).
+  const std::string auroraUser = userDataDir() + "/", auroraCache = cacheDir() + "/";
+  if (launcherDataDir()) {
+    config.userPath = auroraUser.c_str();
+    config.cachePath = auroraCache.c_str();
+  }
   config.logCallback = auroraLog;
   config.logLevel = getenv("BLITZ_AURORA_DEBUG") ? LOG_DEBUG : LOG_INFO;
   config.windowWidth = st.windowWidth > 0 ? (uint32_t)st.windowWidth : 1280;
@@ -550,7 +603,9 @@ int main(int argc, char** argv) {
   config.vsync = st.vsync || getenv("BLITZ_VSYNC");  // the game paces itself on the VI retrace
   config.msaa = st.msaa;
   config.maxTextureAnisotropy = (uint16_t)st.anisotropy;
-  config.startFullscreen = st.fullscreen;
+  // Played from RecompLauncher's Big Picture mode: full screen, like the launcher.
+  const char* launcherMode = getenv("RECOMPLAUNCHER_MODE");
+  config.startFullscreen = st.fullscreen || (launcherMode && !strcmp(launcherMode, "bigpicture"));
   config.desiredBackend = backendFromSettings(getenv("BLITZ_BACKEND") ? getenv("BLITZ_BACKEND") : st.backend);
   config.allowCpuAdapter = getenv("BLITZ_CPU_GPU") != nullptr;  // software renderers (lavapipe): tests only
   config.allowTextureDumps = st.dumpTextures;
@@ -575,11 +630,13 @@ int main(int argc, char** argv) {
   if (st.texturePacks) {
     // Dolphin-format packs (tex1_WxH_hash_fmt.png ...), e.g. from an existing GO3E5D pack.
     auto packDir = std::filesystem::u8path(userDataDir()) / "Textures" / "GO3E5D";
+    std::error_code ec;
+    if (launcherDataDir()) std::filesystem::create_directories(packDir, ec);  // the launcher's Mods folder button
     auto group = aurora::texture::load_replacement_directory(packDir);
     (void)group;
   }
   overlay::init({setFullscreen, applyDisplay, setVolume, requestQuit, restartGame, chooseDisc});
-  if (st.updateCheck && !getenv("BLITZ_NO_UPDATE_CHECK")) update::checkStart();
+  if (st.updateCheck && !getenv("BLITZ_NO_UPDATE_CHECK") && !update::managedByLauncher()) update::checkStart();
   testpad::init();
   if (getenv("BLITZ_TOPMOST")) SDL_SetWindowAlwaysOnTop(aurora_get_window(), true);  // for screenshots
   // Aurora's GX state defaults; the game's own GXInit stream then sets everything it uses.

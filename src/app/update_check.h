@@ -37,6 +37,7 @@ struct Install {
 
 const char* version();                    // this build's version
 const char* repository();                 // "owner/name" (BLITZ_UPDATE_REPO overrides, for tests)
+bool managedByLauncher();                // RecompLauncher installs the updates (RECOMPLAUNCHER=1): no check, no install
 void checkStart();                        // background check (ignored while one runs)
 Release checkStatus();
 bool versionNewer(const std::string& latest, const std::string& current);

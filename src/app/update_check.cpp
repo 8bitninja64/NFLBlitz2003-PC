@@ -407,7 +407,13 @@ static Release checkNow() {
   return r;
 }
 
+bool managedByLauncher() {
+  const char* v = getenv("RECOMPLAUNCHER");
+  return v && !strcmp(v, "1");
+}
+
 void checkStart() {
+  if (managedByLauncher()) return;
   {
     std::lock_guard lk(g_mutex);
     if (g_release.state == Release::Checking) return;
@@ -563,6 +569,7 @@ static Install installNow(const Release& release) {
 }
 
 void installStart(const Release& release) {
+  if (managedByLauncher()) return;
   {
     std::lock_guard lk(g_mutex);
     if (g_install.state != Install::Idle && g_install.state != Install::Failed) return;

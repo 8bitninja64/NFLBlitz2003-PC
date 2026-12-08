@@ -451,6 +451,10 @@ void drawUpdate(settings::Settings& st, bool* changed) {
   update::Install in = update::installStatus();
   ImGui::Text("This version: %s", update::version());
   ImGui::Spacing();
+  if (update::managedByLauncher()) {
+    ImGui::TextWrapped("RecompLauncher keeps this game up to date.");
+    return;
+  }
   switch (r.state) {
   case update::Release::Idle: ImGui::TextDisabled("Not checked yet."); break;
   case update::Release::Checking: ImGui::Text("Checking GitHub for a new release..."); break;

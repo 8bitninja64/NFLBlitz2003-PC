@@ -114,6 +114,7 @@ bool bootFromArgs(int argc, char** argv, BootOptions* opts) {
   std::string discPath;
   for (int i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--disc") && i + 1 < argc) discPath = argv[++i];
+    else if (!strncmp(argv[i], "--disc=", 7)) discPath = argv[i] + 7;
     else if (!strcmp(argv[i], "-v")) setLogLevel(LogLevel::Debug);
   }
   if (const char* d = getenv("BLITZ_DISC")) discPath = d;
@@ -129,6 +130,7 @@ bool bootFromArgs(int argc, char** argv, BootOptions* opts) {
     }
   if (discPath.empty() && opts && opts->pickDisc) discPath = opts->pickDisc();
   if (discPath.empty() || !g_disc.open(discPath)) {
+    if (opts) opts->wrongDisc = true;
     std::string msg = discPath.empty() ? "No NFL Blitz 2003 disc image was selected."
                                        : "Cannot open the disc image '" + discPath + "'.";
     LOG_ERROR("%s (use --disc <path>)", msg.c_str());
@@ -137,6 +139,7 @@ bool bootFromArgs(int argc, char** argv, BootOptions* opts) {
     return false;
   }
   if (g_disc.gameId() != "GO3E5D") {
+    if (opts) opts->wrongDisc = true;
     std::string msg = "'" + discPath + "' is not NFL Blitz 2003 (USA) (game ID " + g_disc.gameId() + ", expected GO3E5D).";
     LOG_ERROR("%s", msg.c_str());
     if (opts && opts->showError) opts->showError(msg);
@@ -191,6 +194,10 @@ bool bootFromArgs(int argc, char** argv, BootOptions* opts) {
   bool builtCurrent = !built.empty() && (stamp.empty() || readSmallFile(built + ".stamp") == stamp);
   if (!builtCurrent && fileExists(built)) LOG_INFO("%s was compiled by another version: compiling it again", built.c_str());
   bool loaded = tryLoad(primary) || (builtCurrent && tryLoad(built));
+  if (opts) opts->alreadyBuilt = loaded;
+  // module_build/build.done: a module built for this disc by this release is ready (a file the same
+  // on every system, for RecompLauncher's prepare.done). Removed while one is compiled.
+  const std::string doneMark = opts && !opts->userDir.empty() ? opts->userDir + "/module_build/build.done" : std::string();
   if (!loaded && opts && opts->buildModule && !built.empty()) {
     std::string dolPath = opts->userDir + "/module_build/main.dol";
     std::error_code ec;
@@ -202,15 +209,22 @@ bool bootFromArgs(int argc, char** argv, BootOptions* opts) {
     std::filesystem::rename(std::filesystem::u8path(dolPath + ".tmp"), std::filesystem::u8path(dolPath), ec);
     if (!out || ec) return fail("cannot write " + dolPath);
     std::filesystem::remove(std::filesystem::u8path(built + ".stamp"), ec);
+    std::filesystem::remove(std::filesystem::u8path(doneMark), ec);
     if (!opts->buildModule(dolPath, built)) return false;  // it reported why
     loaded = tryLoad(built);
     if (loaded && !stamp.empty()) std::ofstream(std::filesystem::u8path(built + ".stamp"), std::ios::binary) << stamp;
+  }
+  if (loaded && !doneMark.empty() && !fileExists(doneMark)) {
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::u8path(opts->userDir + "/module_build"), ec);
+    std::ofstream(std::filesystem::u8path(doneMark), std::ios::binary) << hash << '\n';
   }
   if (!loaded) {
     if (error.empty()) error = "The game module (" + primary + ") is missing. Build it from your disc with " + kModuleTool + ".";
     return fail(error);
   }
 
+  if (opts && opts->prepareOnly) return true;
   if (!loadDol() || !setupLowMemory()) return fail("failed to load the executable from the disc");
   LOG_INFO("entry %08X, %u recompiled functions", g_boot.entry, g_funcTableSize);
   return true;

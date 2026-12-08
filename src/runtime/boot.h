@@ -26,6 +26,9 @@ struct BootOptions {
   bool (*buildModule)(const std::string& dolPath, const std::string& outPath) = nullptr;
   std::string chosenDisc;                           // out: the disc that was opened
   void (*discOpened)(const std::string& path) = nullptr;  // as soon as it opened (before the module)
+  bool prepareOnly = false;  // stop once the game module is ready (the launcher's setup step)
+  bool wrongDisc = false;    // out: the disc is missing, unreadable or not NFL Blitz 2003 (USA)
+  bool alreadyBuilt = false;  // out: a module for this disc was there already (nothing compiled)
 };
 bool bootFromArgs(int argc, char** argv, BootOptions* opts = nullptr);  // disc, memory, devices, DOL
 bool loadDol();

@@ -7,6 +7,7 @@ enum class LogLevel { Debug, Info, Warn, Error, Fatal };
 
 void logf(LogLevel level, const char* fmt, ...);
 void setLogLevel(LogLevel level);
+void setLogFile(const char* path);      // also write the log here (stderr stays)
 bool logEnabled(LogLevel level);
 void dumpCallTrace();                    // this host thread's recent guest functions
 uint32_t currentGuestFunction();         // the guest function entered last on this host thread
