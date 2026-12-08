@@ -27,7 +27,7 @@ for f in tools/make_module.sh tools/compile_module.py tools/gcdisc.py \
          tools/recomp/analyze.py tools/recomp/dol.py tools/recomp/ppc.py tools/recomp/recomp.py \
          config/hooks.txt config/sdk_symbols.txt config/symbols.txt \
          src/runtime/ctx.h src/runtime/func_table.h src/runtime/module_abi.h src/runtime/module_rt.cpp \
-         README.md LICENSE; do
+         README.md LICENSE recomplauncher.json; do
   put "$f" "$f"
 done
 chmod +x "$out/NFLBlitz2003" "$out/tools/make_module.sh"
