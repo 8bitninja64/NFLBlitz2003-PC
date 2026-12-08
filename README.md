@@ -1,5 +1,7 @@
 # NFL Blitz 2003 — PC port
 
+<a href="https://recomplauncher.com/game/nflblitz2003-pc"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 A native Windows and Linux port of **NFL Blitz 2003** (GameCube, USA, GO3E5D) by static
 recompilation: the game's PowerPC executable is translated to C++ from **your own disc image** and
 compiled for your PC. Graphics run on [Aurora](https://github.com/encounter/aurora) (WebGPU/Dawn),
@@ -59,6 +61,14 @@ audio through a host implementation of the GameCube's audio DSP, input through S
 pick the disc and compile, then add it to Steam (*Add a Non-Steam Game*) to play in Game Mode. To
 start with a particular disc image, set the shortcut's Launch Options to
 `--disc "/path/to/NFL Blitz 2003 (USA).iso"`.
+
+## Playing from RecompLauncher
+
+[RecompLauncher](https://recomplauncher.com/game/nflblitz2003-pc) installs and updates the game, asks
+for your disc image, compiles the game code from it and shows the main settings on the game's page.
+The release carries `recomplauncher.json` for this. Played from the launcher, everything the game
+writes (settings, memory card, compiled game code, caches, logs) stays in its `recompdata` folder,
+and the launcher installs the updates (the game's own update check is off).
 
 ## Building from source
 
