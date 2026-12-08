@@ -150,6 +150,11 @@ DolRecomp, ModernGekko). Aurora is MIT; Dusklight/SMS/Prime decomps and AxioDL/m
   (the game folder it was chosen for); another folder shows the picker (opening at the last disc's
   folder). The window app never guesses "NFL Blitz 2003 (USA).iso" by name (BootOptions::findByName);
   the disc is remembered as soon as it opens (discOpened), before the first-start compile.
+- Button prompts (pad_glyphs.cpp, from the Mario Golf port): each GC button labelled from Aurora's live
+  mapping in the style of the device used last (button_glyphs = auto | xbox | playstation | nintendo |
+  gamecube | keyboard; Menu > Controls). Test: BLITZ_VPAD=xbox360|xboxone|ps4|ps5|switch|generic attaches a
+  virtual SDL gamepad, BLITZ_VPAD_PLAN="secs:tap|down|up:btn" presses it (test_pad.cpp).
+- BLITZ_VERSION from the environment overrides the CMake cache (CI's Linux job reuses a cached build dir).
 - Synthesized arrow keys in tests need KEYEVENTF_EXTENDEDKEY, else Windows sends numpad keys (numpad
   2/4/6/8 are the C-stick here). Real arrow keys reach ImGui.
 

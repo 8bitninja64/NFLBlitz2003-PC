@@ -84,13 +84,17 @@ target_link_libraries(blitz_headless PRIVATE blitz_runtime aurora::gx aurora::vi
 # The game: Aurora window, GX via gx_bridge.
 add_library(blitz_gx OBJECT src/runtime/gx_bridge.cpp)
 target_link_libraries(blitz_gx PUBLIC blitz_runtime aurora::core aurora::gx aurora::vi aurora::pad)
-add_executable(blitz src/app/main_window.cpp src/app/overlay.cpp src/app/frame_shot.cpp src/app/update_check.cpp)
+add_executable(blitz src/app/main_window.cpp src/app/overlay.cpp src/app/frame_shot.cpp src/app/update_check.cpp
+  src/app/pad_glyphs.cpp src/app/test_pad.cpp)
 # The version the updater compares with the latest GitHub release (CI passes the release tag).
 set(_blitz_version "dev")
 if (DEFINED ENV{BLITZ_VERSION} AND NOT "$ENV{BLITZ_VERSION}" STREQUAL "")
   set(_blitz_version "$ENV{BLITZ_VERSION}")
 endif()
 set(BLITZ_VERSION "${_blitz_version}" CACHE STRING "Version of this build (a release tag such as v1.0)")
+if (DEFINED ENV{BLITZ_VERSION} AND NOT "$ENV{BLITZ_VERSION}" STREQUAL "")  # over a cached build dir (CI)
+  set(BLITZ_VERSION "$ENV{BLITZ_VERSION}" CACHE STRING "Version of this build (a release tag such as v1.0)" FORCE)
+endif()
 target_compile_definitions(blitz PRIVATE BLITZ_VERSION="${BLITZ_VERSION}")
 # nlohmann/json (MIT) for the GitHub API answer: the official single header, checksum pinned.
 set(BLITZ_JSON_DIR "${CMAKE_BINARY_DIR}/_deps/nlohmann_json/include")

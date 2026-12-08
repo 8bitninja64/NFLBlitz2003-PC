@@ -108,7 +108,9 @@ Gamepads and GameCube adapters work out of the box. Keyboard (player 1):
 **Menu:** Esc, Z+Start on a GameCube pad, or Back/Select on a PC gamepad opens and closes it. In the
 menu: D-pad or stick to move, A to choose a section (the highlight moves into its options) or an
 option, B (Backspace) to go back to the section list, L / R to switch sections. Menu > Disc picks
-another disc image. Alt+Enter or F11: fullscreen.
+another disc image. The menu shows the buttons of your controller (Xbox, PlayStation, Nintendo,
+GameCube or keyboard, following what you used last; Menu > Controls > Button prompts picks one).
+Alt+Enter or F11: fullscreen.
 
 ## Settings and saves
 

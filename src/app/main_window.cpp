@@ -6,6 +6,8 @@
 #include "hw.h"
 #include "log.h"
 #include "first_start.h"
+#include "pad_glyphs.h"
+#include "test_pad.h"
 #include "update_check.h"
 #include "frame_shot.h"
 #include "overlay.h"
@@ -578,6 +580,7 @@ int main(int argc, char** argv) {
   }
   overlay::init({setFullscreen, applyDisplay, setVolume, requestQuit, restartGame, chooseDisc});
   if (st.updateCheck && !getenv("BLITZ_NO_UPDATE_CHECK")) update::checkStart();
+  testpad::init();
   if (getenv("BLITZ_TOPMOST")) SDL_SetWindowAlwaysOnTop(aurora_get_window(), true);  // for screenshots
   // Aurora's GX state defaults; the game's own GXInit stream then sets everything it uses.
   static uint8_t auroraFifo[0x40000];
@@ -620,6 +623,7 @@ int main(int argc, char** argv) {
     const AuroraEvent* event = aurora_update();
     while (event && event->type != AURORA_NONE) {
       if (event->type == AURORA_EXIT) exiting = true;
+      if (event->type == AURORA_SDL_EVENT && event->sdl.type == SDL_EVENT_KEY_DOWN) glyphs::noteKeyboard();
       ++event;
     }
     if (exiting) break;
@@ -645,6 +649,8 @@ int main(int argc, char** argv) {
       }
     }
     updateAspect();
+    testpad::poll();
+    glyphs::pollGamepads();  // the device used last picks the menu's button prompts
     pollPads();
     const bool paused = overlay::isOpen();
 

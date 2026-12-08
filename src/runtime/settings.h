@@ -9,6 +9,9 @@
 namespace settings {
 
 enum class Hud2D { Centered, Stretched };
+// Button prompts in the settings menu: Auto follows the device used last (keyboard or the gamepad's type).
+enum class ButtonGlyphs { Auto, Xbox, PlayStation, Nintendo, GameCube, Keyboard };
+const char* buttonGlyphsName(ButtonGlyphs g);
 
 struct Settings {
   std::string disc;  // path of the user's disc image (remembered after the first pick)
@@ -30,6 +33,8 @@ struct Settings {
   bool showFps = false;
   bool texturePacks = true;   // load Dolphin-format packs from <user data>/Textures/GO3E5D
   bool dumpTextures = false;  // write the game's textures out (for pack makers)
+  // Controls
+  ButtonGlyphs buttonGlyphs = ButtonGlyphs::Auto;
   // Audio
   int volume = 100;  // percent
   bool mute = false;
