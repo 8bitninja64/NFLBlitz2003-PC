@@ -1,0 +1,167 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "NFL Blitz 2003 PC",
+  "repo": "8bitninja64/NFLBlitz2003-PC",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your NFL Blitz 2003 GameCube disc image, USA release (GO3E5D): .iso, .rvz, .gcz, .wia or .ciso",
+      "help": "No game data comes with the port: the first setup compiles the game code from your disc.",
+      "formats": [{ "type": "file", "extensions": ["iso", "gcm", "rvz", "gcz", "wia", "ciso", "nfs"] }],
+      "check": { "ids": ["GO3E5D"] },
+      "dumps": [{ "name": "USA", "size": 1459978240, "crc32": "3f4d220c" }]
+    }
+  ],
+  "start": {
+    "program": ["NFLBlitz2003.exe", "NFLBlitz2003"],
+    "args": ["--disc={input:game}"]
+  },
+  "prepare": {
+    "program": ["NFLBlitz2003.exe", "NFLBlitz2003"],
+    "args": ["--prepare", "--disc={input:game}"],
+    "label": "Compiling the game code from your disc",
+    "done": ["{data}/module_build/build.done"]
+  },
+  "saves": ["{data}/USA", "{data}/settings.ini"],
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [{ "path": "{data}/settings.ini" }]
+    }
+  ],
+  "folders": {
+    "saves": [{ "path": "{data}/USA/Card A" }],
+    "logs": [{ "path": "{data}/logs" }],
+    "mods": [{ "path": "{data}/Textures/GO3E5D" }],
+    "cache": [{ "path": "{data}/cache" }]
+  },
+  "actions": [
+    { "id": "mods", "label": "Open Mods Folder", "help": "HD texture packs in Dolphin's format (GO3E5D) go here.", "open": "mods" },
+    { "id": "saves", "label": "Open Memory Card", "help": "The game's saves, one file each (Dolphin's GCI folder format).", "open": "saves" }
+  ],
+  "groups": [{ "id": "Advanced", "advanced": true }],
+  "settings": [
+    {
+      "id": "window", "label": "Window", "group": "Display",
+      "help": "Alt+Enter or F11 switches in the game too. Big Picture mode always starts full screen.",
+      "choices": [
+        { "label": "Windowed", "set": { "display/fullscreen": "off" } },
+        { "label": "Fullscreen", "set": { "display/fullscreen": "on" } }
+      ],
+      "defaults": { "display/fullscreen": "off" }
+    },
+    {
+      "id": "widescreen", "label": "Widescreen", "group": "Display",
+      "help": "Wide shows more of the field at the sides (Hor+). 4:3 is the GameCube's picture.",
+      "choices": [
+        { "label": "Wide", "set": { "display/widescreen": "on" } },
+        { "label": "4:3", "set": { "display/widescreen": "off" } }
+      ],
+      "defaults": { "display/widescreen": "on" }
+    },
+    {
+      "id": "menus", "label": "Menus", "group": "Display",
+      "help": "The front-end menus, which were drawn for 4:3.",
+      "when": { "display/widescreen": "on" },
+      "choices": [
+        { "label": "Fill the screen", "set": { "display/stretch_menus": "on" } },
+        { "label": "4:3", "set": { "display/stretch_menus": "off" } }
+      ],
+      "defaults": { "display/stretch_menus": "on" }
+    },
+    {
+      "id": "hud", "label": "Match HUD", "group": "Display",
+      "help": "The score, play select and other 2D in a match.",
+      "when": { "display/widescreen": "on" },
+      "choices": [
+        { "label": "Centered 4:3", "set": { "display/hud": "centered" } },
+        { "label": "Stretched", "set": { "display/hud": "stretched" } }
+      ],
+      "defaults": { "display/hud": "centered" }
+    },
+    {
+      "id": "resolution", "label": "Resolution", "group": "Display",
+      "help": "Window size draws at your window's or screen's resolution. The others draw at that height and scale it to the window (sharper on a smaller screen, slower).",
+      "choices": [
+        { "label": "Window size", "set": { "display/resolution_scale": "0" } },
+        { "label": "480p (the GameCube's)", "set": { "display/resolution_scale": "1" } },
+        { "label": "960p", "set": { "display/resolution_scale": "2" } },
+        { "label": "1440p", "set": { "display/resolution_scale": "3" } },
+        { "label": "2160p (4K)", "set": { "display/resolution_scale": "4.5" } }
+      ],
+      "defaults": { "display/resolution_scale": "0" }
+    },
+    {
+      "id": "msaa", "label": "Anti-aliasing", "group": "Display",
+      "help": "Smooths jagged edges (MSAA).",
+      "choices": [
+        { "label": "Off", "set": { "display/msaa": "1" } },
+        { "label": "2x", "set": { "display/msaa": "2" } },
+        { "label": "4x", "set": { "display/msaa": "4" } },
+        { "label": "8x", "set": { "display/msaa": "8" } }
+      ],
+      "defaults": { "display/msaa": "4" }
+    },
+    {
+      "id": "vsync", "label": "V-Sync", "group": "Display",
+      "help": "Off: the game keeps its own steady 60 fps. On: your display paces it, which can tear less on some screens.",
+      "choices": [
+        { "label": "Off", "set": { "display/vsync": "off" } },
+        { "label": "On", "set": { "display/vsync": "on" } }
+      ],
+      "defaults": { "display/vsync": "off" }
+    },
+    {
+      "id": "fps", "label": "Show FPS", "group": "Display",
+      "choices": [
+        { "label": "Off", "set": { "display/show_fps": "off" } },
+        { "label": "On", "set": { "display/show_fps": "on" } }
+      ],
+      "defaults": { "display/show_fps": "off" }
+    },
+    {
+      "id": "logos", "label": "Boot movies", "group": "Game",
+      "help": "The logo movies and the football intro when the game starts.",
+      "choices": [
+        { "label": "Skip them", "set": { "game/skip_logos": "on" } },
+        { "label": "Play them", "set": { "game/skip_logos": "off" } }
+      ],
+      "defaults": { "game/skip_logos": "on" }
+    },
+    {
+      "id": "glyphs", "label": "Button prompts", "group": "Controls",
+      "help": "The buttons the settings menu (Esc, Back or Z+Start) shows. Automatic follows the controller or keyboard you used last.",
+      "choices": [
+        { "label": "Automatic", "set": { "controls/button_glyphs": "auto" } },
+        { "label": "Xbox", "set": { "controls/button_glyphs": "xbox" } },
+        { "label": "PlayStation", "set": { "controls/button_glyphs": "playstation" } },
+        { "label": "Nintendo", "set": { "controls/button_glyphs": "nintendo" } },
+        { "label": "GameCube", "set": { "controls/button_glyphs": "gamecube" } },
+        { "label": "Keyboard", "set": { "controls/button_glyphs": "keyboard" } }
+      ],
+      "defaults": { "controls/button_glyphs": "auto" }
+    },
+    {
+      "id": "volume", "label": "Volume", "group": "Audio",
+      "slider": { "key": "audio/volume", "min": 0, "max": 100, "step": 5, "format": "%.0f" },
+      "defaults": { "audio/volume": "100" }
+    },
+    {
+      "id": "backend", "label": "Graphics API", "group": "Advanced",
+      "help": "Automatic picks one for your PC (Direct3D 11 on Windows). Change it only if the game doesn't draw. Direct3D is Windows only.",
+      "choices": [
+        { "label": "Automatic", "set": { "display/backend": "auto" } },
+        { "label": "Direct3D 11", "set": { "display/backend": "d3d11" } },
+        { "label": "Direct3D 12", "set": { "display/backend": "d3d12" } },
+        { "label": "Vulkan", "set": { "display/backend": "vulkan" } }
+      ],
+      "defaults": { "display/backend": "auto" }
+    }
+  ],
+  "system": {
+    "windows": { "version": "10" },
+    "linux": { "glibc": "2.35" }
+  }
+}
