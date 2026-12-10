@@ -19,6 +19,9 @@ audio through a host implementation of the GameCube's audio DSP, input through S
 - Renders at your screen resolution, with optional supersampling up to 6x (2880p), MSAA and
   anisotropic filtering
 - Locked 60 fps, D3D11 / D3D12 / Vulkan on Windows, Vulkan / OpenGL on Linux
+- **Recomp Options in the game's own menus**: Options > Recomp Options (six pages + Reset to Defaults)
+  and Pause menu > Recomp Options in a match, drawn with the game's own widgets and sounds; changes are
+  saved to `settings.ini` at once
 - **Settings menu** (Esc; pauses the game), fully usable with a controller: settings, key rebinding, disc
   choice, updates from GitHub and
   **cheats** — the game's own codes (infinite turbo, big / huge / team big heads, fast passes,
