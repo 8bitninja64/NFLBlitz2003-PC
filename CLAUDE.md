@@ -158,6 +158,29 @@ DolRecomp, ModernGekko). Aurora is MIT; Dusklight/SMS/Prime decomps and AxioDL/m
 - Synthesized arrow keys in tests need KEYEVENTF_EXTENDEDKEY, else Windows sends numpad keys (numpad
   2/4/6/8 are the C-stick here). Real arrow keys reach ImGui.
 
+## Recomp Options (the game's own Options menu)
+- hle_recomp_menu.cpp + disc_overlay.cpp: Options.wmp (shell.zip, index shell.ziH; paths are disc-root
+  relative) is rewritten when first read: left buttons respaced, a "recomp options" button (page 0x105)
+  and six sub-pages 0x105 | n<<16 (display, graphics, performance, audio, input, advanced) built from
+  the game's own widget records (toggle 0x43NN, spinner 0x22NN + text 0x02NN, slots 0x40+, "more
+  options" 0x02.., "prev options" 0x03.. on the last page; it does not wrap). BLITZ_NO_RECOMP_MENU=1 off.
+- Pre-hook OptionsMsg on the screen handler 80126C20 (r4 msg): 5009 registers choice lists, 5010 sets
+  slots from settings, 3 (value changed) and 5014 (leave) write changes to settings + save + post apply
+  flags (recomp_menu.h; main_window applies fullscreen/display/volume), 2 on the reset button
+  (id 0x0500049F) = Reset to Defaults (keeps disc, cheats, window size). BLITZ_MENU_LOG=1 logs messages.
+- Scripted input: `<Screen>[#k]+<n>:BTN` steps count from the k-th load of a screen (ScreenLoad pre-hook
+  on 80102730): retrace numbers and BLITZ_SHOT frame numbers drift apart by hundreds of frames.
+- Pause menu: InGameShell.wmp page 0 gets "recomp options" (slot 6, above quit game; frame grown one
+  row) and a new page 4 (title, 8 centered "LABEL: VALUE" texts id 0x100+n / slot 0x10+n, widened frame,
+  back button). PauseMainMsg pre-hook on 8011EC60: 5009 fills our 0x24-byte page object (a copy of the
+  audio page's 0x80272170) via 800FF300(obj, 4); the game wraps its index (0x802DC670) at 5, so moves
+  3<->5<->4 are done in the hook; A on 5 opens our page (800F8E2C(0x1389) + 800F8E24(obj)). Our page runs
+  on the audio handler 8011D3F8 (PauseAudioMsg pre-hook acts only when r3 is our object): values are
+  widget property 0 (80102A3C(w, 0, i)), not the set-slot call; left/right/A change, save and apply,
+  B (msg 8) returns. A handled message must return r3 = 0. Script steps: `Pause+<n>` and
+  `m+<n>~Pause/<period>:START` (repeat until the pause menu opens).
+- Not native yet: key rebinding (F1 overlay only).
+
 ## Debugging
 - `BLITZ_WATCHDOG=<s>`: per-thread last functions + loop back-edge, guest back-chain stacks, GX stats.
   Host crashes are logged with the same traces (crash filter in log.cpp).

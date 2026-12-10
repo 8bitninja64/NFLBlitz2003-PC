@@ -39,8 +39,16 @@ HLE(CallLog) {
   static int logged = 0;
   if (!on || logged >= 400) return;
   logged++;
-  LOG_INFO("call %08X frame %u: r3 %08X r4 %08X r5 %08X r6 %08X; %s", currentGuestFunction(), hw::g_framesBuilt.load(),
-           c.r[3], c.r[4], c.r[5], c.r[6], sched::currentBacktrace().c_str());
+  std::string str;  // r3 as text when it points at a printable string
+  if (c.r[3] >= 0x80000000u && c.r[3] < 0x81800000u)
+    for (uint32_t k = 0; k < 48; k++) {
+      uint8_t ch = guest::rd8(c.r[3] + k);
+      if (!ch) break;
+      if (ch < 0x20 || ch > 0x7E) { str.clear(); break; }
+      str += (char)ch;
+    }
+  LOG_INFO("call %08X frame %u: r3 %08X r4 %08X r5 %08X r6 %08X \"%s\"; %s", currentGuestFunction(),
+           hw::g_framesBuilt.load(), c.r[3], c.r[4], c.r[5], c.r[6], str.c_str(), sched::currentBacktrace().c_str());
 }
 
 // 801DDF98(scene): +0x10 player groups at +0x70 (0xFC bytes: +0 flags, +8 LOD, +0x1C element refs),

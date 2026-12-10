@@ -65,3 +65,8 @@ CARDGetSectorSize
 ?0x80203570 = FrustumTestForLogic
 # Cheats (hle_cheats.cpp): pre-hook on match setup, switches on the F1 menu's cheats
 ?0x8004A098 = MatchCheats
+# Recomp Options (hle_recomp_menu.cpp): front-end screen loads (<name>.wmp by name)
+?0x80102730 = ScreenLoad
+?0x80126C20 = OptionsMsg
+?0x8011EC60 = PauseMainMsg
+?0x8011D3F8 = PauseAudioMsg

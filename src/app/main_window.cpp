@@ -15,6 +15,7 @@
 #include "pad_input.h"
 #include "guest_sched.h"
 #include "disc.h"
+#include "recomp_menu.h"
 #include "settings.h"
 #include "widescreen.h"
 
@@ -685,6 +686,13 @@ int main(int argc, char** argv) {
     }
     if (exiting) break;
     handleHotkeys();
+    // Options > Recomp Options (the game's own menu) changed something the window app applies.
+    if (uint32_t apply = recompmenu::takeApply()) {
+      LOG_INFO("recomp options: applying %X (resolution_scale %g, widescreen %d)", apply, (double)settings::get().resolutionScale, (int)settings::get().widescreen);
+      if (apply & recompmenu::kApplyFullscreen) setFullscreen(settings::get().fullscreen);
+      if (apply & recompmenu::kApplyDisplay) applyDisplay();
+      if (apply & recompmenu::kApplyVolume) setVolume(settings::get().mute ? 0.0f : settings::get().volume / 100.0f);
+    }
     // Test hook (with BLITZ_UPDATE_API): install a found update and restart into it, no clicks.
     if (static const bool autoUpdate = getenv("BLITZ_UPDATE_AUTOINSTALL") != nullptr; autoUpdate) {
       static bool started = false, restarted = false;
