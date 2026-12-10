@@ -1,5 +1,10 @@
 #include "pad_input.h"
 
+#include <algorithm>
+#include <cctype>
+#include <map>
+#include <string>
+
 #include "log.h"
 #include "widescreen.h"
 
@@ -25,7 +30,8 @@ uint32_t g_matchStart = 0;  // frame the players' match started (0: not yet)
 // BLITZ_INPUT="<frame>:<BUTTON[+BUTTON]>[*<frames held>],..." on port 0, frames = VI retraces.
 // <frame> may also be m+<n> (n frames after the players' match started: gameplay input that must not
 // land in the menus when loading is slow) or <first>-m/<period> (every <period> frames from <first>
-// until the players' match starts: menu presses for however long the menus take).
+// until the players' match starts: menu presses for however long the menus take) or <Screen>[#k]+<n>
+// (n frames after the k-th load of a front-end screen, e.g. MainMenu+60 or Options#2+30).
 // Buttons: A B X Y Z L R START UP DOWN LEFT RIGHT, plus STICKUP/STICKDOWN/STICKLEFT/STICKRIGHT.
 struct Step {
   uint32_t frame, hold;
@@ -33,7 +39,10 @@ struct Step {
   int8_t sx, sy;
   bool afterMatch = false;   // frame counts from the players' match start
   uint32_t untilMatch = 0;   // repeat period until the players' match starts (0: once)
+  std::string screen;        // frame counts from this screen's load (screenSeq-th time)
+  uint32_t screenSeq = 1;
 };
+std::map<std::string, std::vector<uint32_t>> g_screenLoads;  // screen name -> frames it was loaded
 std::vector<Step> g_script;
 bool g_scriptLoaded = false;
 
@@ -51,7 +60,12 @@ void loadScript() {
     size_t colon = item.find(':');
     if (colon == std::string::npos) continue;
     Step st{(uint32_t)atoi(item.c_str()), 6, 0, 0, 0};
-    if (item[0] == 'm') {
+    if (isupper((unsigned char)item[0]) && item.find('+') < colon) {
+      size_t plus = item.find('+'), hash = item.find('#');
+      st.screen = item.substr(0, std::min(plus, hash));
+      if (hash < plus) st.screenSeq = (uint32_t)atoi(item.c_str() + hash + 1);
+      st.frame = (uint32_t)atoi(item.c_str() + plus + 1);
+    } else if (item[0] == 'm') {
       st.afterMatch = true;
       st.frame = (uint32_t)atoi(item.c_str() + 2);
     } else if (size_t dash = item.find("-m/"); dash < colon) {
@@ -111,7 +125,11 @@ void read(Pad pads[kPorts]) {
   pads[0].err = 0;
   for (const Step& st : g_script) {
     uint32_t at = st.frame;
-    if (st.afterMatch) {
+    if (!st.screen.empty()) {
+      auto it = g_screenLoads.find(st.screen);
+      if (it == g_screenLoads.end() || it->second.size() < st.screenSeq) continue;
+      at += it->second[st.screenSeq - 1];
+    } else if (st.afterMatch) {
       if (!g_matchStart) continue;
       at += g_matchStart;
     } else if (st.untilMatch) {
@@ -148,7 +166,14 @@ bool takeMotor(int port, uint32_t* cmd) {
 }
 
 void tick() { g_frame.fetch_add(1); }
+uint32_t frame() { return g_frame.load(); }
 
 void playersMatchSetup() { g_playersMatchSetup.store(true); }
+
+void screenLoaded(const std::string& name) {
+  std::lock_guard lk(g_mutex);
+  g_screenLoads[name].push_back(g_frame.load());
+  if (!g_script.empty()) LOG_INFO("scripted input: screen %s loaded at frame %u", name.c_str(), g_frame.load());
+}
 
 }  // namespace padinput

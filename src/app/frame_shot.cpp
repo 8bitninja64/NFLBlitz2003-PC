@@ -4,6 +4,7 @@
 #include "frame_shot.h"
 
 #include "log.h"
+#include "pad_input.h"
 
 #include <dolphin/gx.h>
 #include <dolphin/gx/GXAurora.h>
@@ -92,7 +93,7 @@ void save(uint64_t frame, const std::vector<uint8_t>& tiled) {
   std::string base = "build/shots/frame_" + std::to_string(frame);
   writePng(base + ".png", rgb, kW, kH);
   writePng(base + "_alpha.png", alpha, kW, kH);
-  LOG_INFO("saved %s.png", base.c_str());
+  LOG_INFO("saved %s.png (input frame %u)", base.c_str(), padinput::frame());
 }
 
 }  // namespace

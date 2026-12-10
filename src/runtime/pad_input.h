@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace padinput {
 
@@ -26,7 +27,10 @@ bool takeMotor(int port, uint32_t* cmd);  // true if changed since last call
 
 // Frame clock for scripted input (VI retraces).
 void tick();
+uint32_t frame();  // retraces so far: the frame numbers BLITZ_INPUT uses
 // The game is setting up a players' match (not the attract demo): scripted m+ steps start with it.
 void playersMatchSetup();
+// A front-end screen (<name>.wmp) was loaded: scripted <name>+N steps count from it.
+void screenLoaded(const std::string& name);
 
 }  // namespace padinput

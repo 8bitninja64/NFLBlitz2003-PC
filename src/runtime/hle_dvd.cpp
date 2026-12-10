@@ -2,6 +2,7 @@
 // modelled latency, then complete on the guest CPU like the DI interrupt would.
 // DVDOpen / path lookup stay recompiled (they walk the FST that boot.cpp loads).
 #include "disc.h"
+#include "disc_overlay.h"
 #include "hle.h"
 #include "log.h"
 #include "guest_sched.h"
@@ -51,8 +52,12 @@ void worker() {
       g_queue.pop_front();
       g_busy = true;
     }
-    buf.resize(r.length);
-    bool ok = g_disc.read(r.discOffset, buf.data(), r.length);
+    buf.assign(r.length, 0);
+    bool ok = discoverlay::apply(r.discOffset, buf.data(), r.length);  // replaced archive entries
+    if (!ok) {
+      ok = g_disc.read(r.discOffset, buf.data(), r.length);
+      if (ok) discoverlay::apply(r.discOffset, buf.data(), r.length);
+    }
     // Console-ish timing: seek + ~3 MB/s transfer, capped so loads stay quick.
     auto us = 300 + (uint64_t)r.length / 16;
     if (us > 20000) us = 20000;
@@ -105,6 +110,7 @@ HLE(DVDReadAbsAsyncPrio) {
   uint32_t block = arg(c, 0), dst = arg(c, 1), len = arg(c, 2), off = arg(c, 3), cb = arg(c, 4);
   guest::wr32(block + kCbOffset, off);
   guest::wr32(block + kCbCallback, cb);
+  LOG_DEBUG("DVDReadAbsAsyncPrio block=%08X dst=%08X len=%X off=%X", block, dst, len, off);
   submit({block, dst, len, off, cb});
   ret(c, 1);
 }
