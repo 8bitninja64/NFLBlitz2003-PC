@@ -31,7 +31,9 @@ uint32_t g_matchStart = 0;  // frame the players' match started (0: not yet)
 // <frame> may also be m+<n> (n frames after the players' match started: gameplay input that must not
 // land in the menus when loading is slow) or <first>-m/<period> (every <period> frames from <first>
 // until the players' match starts: menu presses for however long the menus take) or <Screen>[#k]+<n>
-// (n frames after the k-th load of a front-end screen, e.g. MainMenu+60 or Options#2+30).
+// (n frames after the k-th load of a front-end screen, e.g. MainMenu+60 or Options#2+30) or
+// m+<n>~<Screen>/<period> (every <period> frames from m+<n> until <Screen> has loaded, e.g. START
+// until the pause menu opens: m+1500~Pause/373). The pause menu counts as the screen "Pause".
 // Buttons: A B X Y Z L R START UP DOWN LEFT RIGHT, plus STICKUP/STICKDOWN/STICKLEFT/STICKRIGHT.
 struct Step {
   uint32_t frame, hold;
@@ -41,6 +43,8 @@ struct Step {
   uint32_t untilMatch = 0;   // repeat period until the players' match starts (0: once)
   std::string screen;        // frame counts from this screen's load (screenSeq-th time)
   uint32_t screenSeq = 1;
+  std::string untilScreen;   // with afterMatch: repeat every untilPeriod frames until this screen loads
+  uint32_t untilPeriod = 0;
 };
 std::map<std::string, std::vector<uint32_t>> g_screenLoads;  // screen name -> frames it was loaded
 std::vector<Step> g_script;
@@ -68,6 +72,11 @@ void loadScript() {
     } else if (item[0] == 'm') {
       st.afterMatch = true;
       st.frame = (uint32_t)atoi(item.c_str() + 2);
+      size_t tilde = item.find('~'), slash = item.find('/');
+      if (tilde < colon && slash < colon && tilde < slash) {
+        st.untilScreen = item.substr(tilde + 1, slash - tilde - 1);
+        st.untilPeriod = (uint32_t)atoi(item.c_str() + slash + 1);
+      }
     } else if (size_t dash = item.find("-m/"); dash < colon) {
       st.untilMatch = (uint32_t)atoi(item.c_str() + dash + 3);
     }
@@ -132,6 +141,10 @@ void read(Pad pads[kPorts]) {
     } else if (st.afterMatch) {
       if (!g_matchStart) continue;
       at += g_matchStart;
+      if (st.untilPeriod) {
+        if (g_screenLoads.count(st.untilScreen) || f < at) continue;
+        at = f - (f - at) % st.untilPeriod;
+      }
     } else if (st.untilMatch) {
       if (g_matchStart || f < st.frame) continue;
       at = f - (f - st.frame) % st.untilMatch;

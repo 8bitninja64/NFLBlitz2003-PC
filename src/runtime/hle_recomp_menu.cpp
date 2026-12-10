@@ -335,8 +335,163 @@ std::vector<uint8_t> buildOptions(const std::vector<uint8_t>& orig) {
   return serialize(chunks);
 }
 
+// --- the pause menu (InGameShell.wmp) -------------------------------------------------------
+// Page 0 lists resume / instant replay / controller config / audio options / quit game: centered
+// texts with slots 1..5 (style 0x22), a frame (box sprite 8, corners 9, bars 0x0F) and one
+// highlight bar set (slots 0x70..0x73) that the code moves to the selected text. A sixth text
+// (slot 6) goes above quit game and the frame grows by one row. Page 4 is ours: the same frame,
+// a title and one centered "x" text per row (id 0x100 + n, slot 0x10 + n) showing a registered
+// "LABEL: VALUE" list entry.
+constexpr uint32_t kPausePage = 0x04000000;
+constexpr int kPauseRowStep = 30;
+uint32_t fbits(float f) {
+  uint32_t u;
+  memcpy(&u, &f, 4);
+  return u;
+}
+float bitsf(uint32_t u) {
+  float f;
+  memcpy(&f, &u, 4);
+  return f;
+}
+
+struct PauseRow {
+  size_t page, row;  // into pages()
+};
+const std::vector<PauseRow>& pauseRows() {
+  // Settings that apply at once in a match; the rest stay in Options > Recomp Options.
+  static const std::vector<PauseRow> r = {{0, 0}, {0, 1}, {0, 3}, {1, 0}, {2, 1}, {3, 0}, {3, 1}, {4, 0}};
+  return r;
+}
+
+bool g_pauseLayout = false;  // InGameShell.wmp was extended (the pause hooks act only then)
+
+std::vector<uint8_t> buildInGameShell(const std::vector<uint8_t>& orig) {
+  std::vector<Chunk> chunks;
+  if (!parse(orig, chunks)) return {};
+  int mi = findPage(chunks, 0);
+  if (mi < 0 || findPage(chunks, kPausePage) >= 0) return {};
+  Chunk& strs = chunks[mi];
+  Chunk& wom = chunks[mi + 1];
+  const size_t n = recCount(wom);
+  // Find the parts: items by slot, the frame by sprite and position.
+  int item[6] = {-1, -1, -1, -1, -1, -1};
+  int box = -1, title = -1;
+  for (size_t i = 0; i < n; i++) {
+    Rec r = Rec::at(wom.body, i);
+    if ((r.w[0] & 0x80000000u) && (r.w[6] & 0xFFFF) == 0x22 && (r.w[6] >> 16) >= 1 && (r.w[6] >> 16) <= 5)
+      item[r.w[6] >> 16] = (int)i;
+    if ((r.w[0] & 0x80000000u) && r.w[6] == 0x642) title = (int)i;
+    if (r.w[0] == 8 && r.w[3] == 24) box = (int)i;
+  }
+  for (int k = 1; k <= 5; k++)
+    if (item[k] < 0) return {};
+  if (box < 0 || title < 0) return {};
+  const Rec box0 = Rec::at(wom.body, box);
+  const int top = (int)box0.w[2], bottom = top + (int)std::lround(bitsf(box0.w[8]) * 8);  // 103, 347
+  const int quitY = (int)Rec::at(wom.body, item[5]).w[2];
+  if (bottom != 347 || quitY != 302) return {};
+
+  // Copies of the frame and highlight records (before moving them) for page 4.
+  std::vector<Rec> frame, bars;
+  Rec forwardBtn{}, rec0 = Rec::at(wom.body, 0);
+  for (size_t i = 0; i < n; i++) {
+    Rec r = Rec::at(wom.body, i);
+    if (r.w[0] == 8 || r.w[0] == 9 || r.w[0] == 0x0F || r.w[0] == 0x0E) frame.push_back(r);
+    if ((r.w[0] == 0x0B || r.w[0] == 0x0C || r.w[0] == 0x0D) && (r.w[6] >> 16) >= 0x70 && (r.w[6] >> 16) <= 0x73)
+      bars.push_back(r);
+  }
+  if (frame.size() != 10 || bars.size() != 4) return {};
+
+  // Moves a frame drawn for box rows top..bottom to top..bottom2 (corners/bars at the bottom move,
+  // the box and the side bars stretch: sprite 8 is 8 px per unit, the side bars 3 px).
+  auto stretch = [&](Rec& r, int bottom2) {
+    int d = bottom2 - bottom;
+    if (r.w[0] == 8) r.w[8] = fbits(bitsf(r.w[8]) + d / 8.0f);
+    if (r.w[0] == 9 && (int)r.w[2] > top + 100) r.w[2] += d;
+    if (r.w[0] == 0x0F && (int)r.w[2] >= bottom) r.w[2] += d;
+    if (r.w[0] == 0x0F && bitsf(r.w[8]) > 2) r.w[8] = fbits(bitsf(r.w[8]) + d / 3.0f);
+  };
+  // Page 0: one more row.
+  for (size_t i = 0; i < n; i++) {
+    Rec r = Rec::at(wom.body, i);
+    if (r.w[0] == 8 || r.w[0] == 9 || r.w[0] == 0x0F) stretch(r, bottom + kPauseRowStep);
+    if ((int)i == item[5] || (int)r.w[2] >= bottom - 20) {  // quit game, the forward button and its text
+      if (r.w[0] != 8 && r.w[0] != 9 && r.w[0] != 0x0F) r.w[2] += kPauseRowStep;
+    }
+    r.put(wom.body, i);
+  }
+  Rec ours = Rec::at(wom.body, item[5]);
+  ours.w[0] = addString(strs, "recomp options");
+  ours.w[2] = (uint32_t)quitY;
+  ours.w[6] = 6u << 16 | 0x22;
+  insertRec(wom, (size_t)item[5], ours);
+
+  // Page 4: title, rows, back button.
+  const auto& rows = pauseRows();
+  const int top4 = 60, first = top4 + 79, bottom4 = first + kPauseRowStep * (int)rows.size() + 22;
+  Chunk s4, w4;
+  memcpy(s4.tag, "WOMS", 5);
+  memcpy(w4.tag, "WOM ", 5);
+  s4.body.assign(8, 0);
+  putBe32(s4.body.data(), 4);
+  w4.body.assign(4, 0);
+  putBe32(w4.body.data(), kPausePage);
+  rec0.w[7] = kPausePage;
+  appendRec(w4, rec0);
+  // Wider than the pause list (the title and "LABEL: VALUE" rows): left parts move left, right parts
+  // right, the horizontal bars and the box stretch (box 8 px per unit, bars 3 px).
+  constexpr int kWiden = 80;
+  auto widen = [&](Rec& r) {
+    int x = (int)r.w[1];
+    float sx = bitsf(r.w[7]);
+    if (r.w[0] == 8) r.w[1] -= kWiden / 2, r.w[7] = fbits(sx + kWiden / 8.0f);
+    else if (r.w[0] == 0x0F && sx > 2) r.w[1] -= kWiden / 2, r.w[7] = fbits(sx + kWiden / 3.0f);
+    else if (r.w[0] == 0x0C || r.w[0] == 0x0D) r.w[1] -= kWiden / 2, r.w[7] = fbits(sx * (226.0f + kWiden) / 226.0f);
+    else r.w[1] = (uint32_t)(x < 320 ? x - kWiden / 2 : x + kWiden / 2);
+  };
+  for (Rec r : frame) {
+    stretch(r, bottom4 - top4 + top);  // same height change, then shift to top4
+    r.w[2] += top4 - top;
+    widen(r);
+    appendRec(w4, r);
+  }
+  Rec t = Rec::at(wom.body, (size_t)title);
+  t.w[0] = addString(s4, "recomp options");
+  t.w[2] = (uint32_t)(top4 + 39);
+  appendRec(w4, t);
+  for (size_t k = 0; k < rows.size(); k++) {
+    Rec r = ours;
+    r.w[0] = addString(s4, "x");
+    r.w[2] = (uint32_t)(first + kPauseRowStep * (int)k);
+    r.w[5] = 0x100 + (uint32_t)k;
+    r.w[6] = (0x10 + (uint32_t)k) << 16 | 0x22;
+    appendRec(w4, r);
+  }
+  forwardBtn.w[0] = 3, forwardBtn.w[1] = 290, forwardBtn.w[2] = (uint32_t)(bottom4 - 15), forwardBtn.w[3] = 30;
+  forwardBtn.w[7] = forwardBtn.w[8] = kOne;
+  appendRec(w4, forwardBtn);
+  Rec back = forwardBtn;
+  back.w[0] = addString(s4, "back"), back.w[1] = 307, back.w[2] += 6;
+  appendRec(w4, back);
+  for (Rec r : bars) {
+    r.w[2] = (uint32_t)(first - 27);
+    widen(r);
+    appendRec(w4, r);
+  }
+  chunks.insert(chunks.begin() + mi + 2, {s4, w4});
+  g_pauseLayout = true;
+  return serialize(chunks);
+}
+
 struct Register {
   Register() {
+    discoverlay::add("shell", "InGameShell.wmp", [](const std::vector<uint8_t>& orig) {
+      if (getenv("BLITZ_NO_RECOMP_MENU")) return std::vector<uint8_t>();
+      auto out = buildInGameShell(orig);
+      if (out.empty()) LOG_WARN("recomp menu: InGameShell.wmp layout not recognised; pause entry not added");
+      return out;
+    });
     discoverlay::add("shell", "Options.wmp", [](const std::vector<uint8_t>& orig) {
       if (getenv("BLITZ_NO_RECOMP_MENU")) return std::vector<uint8_t>();
       auto out = buildOptions(orig);
@@ -457,5 +612,178 @@ HLE(OptionsMsg) {
       g_apply.fetch_or(apply & 0xFF);
       LOG_INFO("recomp options: saved (apply flags %X)", apply);
     }
+  }
+}
+
+// --- the pause menu -------------------------------------------------------------------------
+// Page objects (0x24 bytes: +0 page record, +0x18 handler, +0x1C input -> message table) are
+// filled from the loaded shell by 800FF300(obj, page index). Messages: 1 up, 2 down, 3 left,
+// 4 right, 5 A, 7 START, 8 B (sub-pages), 5009/5010 create/init; r5 & 0xFF is the pad port, and
+// only the port that paused (byte 0x802838C4) may drive the menu. 800F8E2C(event) +
+// 800F8E24(page object) switch pages. Widgets: 800FB298(page, slot); 80102A3C(w, 2, rgb) colour,
+// 80102AFC(w, 1) -> f1 y, 80102BD4(w, 1, f1) set y; sounds 800FE3D8(6) move, 800FE424(n).
+namespace {
+
+constexpr uint32_t kPauseMainObj = 0x8027202C, kAudioObj = 0x80272170;
+constexpr uint32_t kPauseSel = 0x802DC670;  // r13-0x6750: selected main item (0..4 in the game)
+constexpr uint32_t kPausePort = 0x802838C4;
+constexpr uint32_t kFillPage = 0x800FF300, kShowPage = 0x800F8E24, kPageEvent = 0x800F8E2C,
+                   kWidget = 0x800FB298, kSetProp = 0x80102A3C, kGetPropF = 0x80102AFC, kSetPropF = 0x80102BD4,
+                   kMoveSound = 0x800FE3D8, kUiSound = 0x800FE424, kSetFlag = 0x80102CF0;
+constexpr uint32_t kWhite = 0x00FFFFFF, kYellow = 0x00FFFF00;
+constexpr float kBarOffset = -27.0f;  // highlight bars above the selected text (the game's r2-0x42D8)
+constexpr int kOursMain = 5;          // our main item's index (slot 6)
+
+uint32_t g_pauseObj = 0;  // our page object (guest memory)
+size_t g_pauseRow = 0;    // selected row on our page
+
+// callGuest with a float in f1 (in and out).
+float callGuestF(guest::Ctx& c, uint32_t fn, std::initializer_list<uint32_t> args, float f1 = 0) {
+  guest::Ctx tmp = c;
+  tmp.r[1] = (c.r[1] - 0x400) & ~15u;
+  guest::wr32(tmp.r[1], c.r[1]);
+  int i = 3;
+  for (uint32_t a : args) tmp.r[i++] = a;
+  tmp.f[1].d = f1;
+  tmp.ps1[1] = f1;
+  tmp.lr = 0;
+  guest::callIndirect(tmp, fn);
+  return (float)tmp.f[1].d;
+}
+
+bool fromPausingPort(guest::Ctx& c) { return (c.r[5] & 0xFF) == guest::rd8(kPausePort); }
+
+// Highlights text slot `slot` of `page` (yellow, bars moved to it) after un-highlighting `old`.
+void highlight(guest::Ctx& c, uint32_t page, uint32_t old, uint32_t slot) {
+  if (old) sched::callGuest(c, kSetProp, {sched::callGuest(c, kWidget, {page, old}), 2, kWhite});
+  uint32_t w = sched::callGuest(c, kWidget, {page, slot});
+  sched::callGuest(c, kSetProp, {w, 2, kYellow});
+  float y = callGuestF(c, kGetPropF, {w, 1});
+  for (uint32_t b = 0; b < 4; b++)
+    callGuestF(c, kSetPropF, {sched::callGuest(c, kWidget, {page, 0x70 + b}), 1}, y + kBarOffset);
+}
+
+// "LABEL: VALUE" lists of the pause rows, uppercase (the menu font's glyphs).
+uint32_t pauseList(size_t k) {
+  static std::map<size_t, uint32_t> lists;
+  if (auto it = lists.find(k); it != lists.end()) return it->second;
+  const PauseRow& pr = pauseRows()[k];
+  const Row& r = pages()[pr.page].rows[pr.row];
+  std::vector<std::string> items;
+  for (const char* ch : r.choices) {
+    std::string s = std::string(r.label) + ": " + ch;
+    for (auto& x : s) x = (char)toupper((unsigned char)x);
+    items.push_back(s);
+  }
+  uint32_t bytes = 4 * (uint32_t)(items.size() + 1);
+  for (auto& s : items) bytes += (uint32_t)s.size() + 1;
+  uint32_t base = guest::allocReserved(bytes);
+  if (!base) return 0;
+  uint32_t str = base + 4 * (uint32_t)(items.size() + 1);
+  for (size_t i = 0; i < items.size(); i++) {
+    guest::wr32(base + 4 * (uint32_t)i, str);
+    for (char ch : items[i]) guest::wr8(str++, (uint8_t)ch);
+    guest::wr8(str++, 0);
+  }
+  guest::wr32(base + 4 * (uint32_t)items.size(), 0);
+  lists[k] = base;
+  return base;
+}
+
+const Row& pauseRow(size_t k) { return pages()[pauseRows()[k].page].rows[pauseRows()[k].row]; }
+
+}  // namespace
+
+// 8011EC60: the pause menu's main page. Our item (index 5, slot 6) sits between audio options
+// (3) and quit game (4); the game wraps its index at 5, so the moves into and out of ours are
+// done here and the rest is left to the game.
+HLE(PauseMainMsg) {
+  if (!g_pauseLayout) return;
+  uint32_t page = c.r[3], msg = c.r[4];
+  if (page != kPauseMainObj) return;
+  static const bool log = getenv("BLITZ_MENU_LOG") != nullptr;
+  if (log && msg != 0 && msg != 5100 && msg != 5011 && msg != 5012 && msg != 5013)
+    LOG_INFO("pause msg %u (r5 %08X, sel %u, port %u)", msg, c.r[5], guest::rd32(kPauseSel), guest::rd8(kPausePort));
+  if (msg == 5009) {
+    padinput::screenLoaded("Pause");  // scripted input: Pause+<n> steps
+    if (!g_pauseObj) {
+      g_pauseObj = guest::allocReserved(0x24);
+      for (uint32_t k = 0; k < 0x24; k += 4) guest::wr32(g_pauseObj + k, guest::rd32(kAudioObj + k));
+    }
+    sched::callGuest(c, kFillPage, {g_pauseObj, kPausePage >> 24});
+    return;
+  }
+  if (msg == 5010) {  // the game colours items 1..5 only (flag 0x20: own colour)
+    uint32_t w = sched::callGuest(c, kWidget, {page, kOursMain + 1});
+    sched::callGuest(c, kSetFlag, {w, 0x20, 1});
+    sched::callGuest(c, kSetProp, {w, 2, kWhite});
+    return;
+  }
+  if ((msg != 1 && msg != 2 && msg != 5) || !fromPausingPort(c)) return;
+  uint32_t sel = guest::rd32(kPauseSel);
+  int to = -1;
+  if (msg == 2 && sel == 3) to = kOursMain;
+  else if (msg == 2 && sel == (uint32_t)kOursMain) to = 4;
+  else if (msg == 1 && sel == 4) to = kOursMain;
+  else if (msg == 1 && sel == (uint32_t)kOursMain) to = 3;
+  if (to >= 0) {
+    guest::wr32(kPauseSel, (uint32_t)to);
+    highlight(c, page, sel + 1, (uint32_t)to + 1);
+    sched::callGuest(c, kMoveSound, {6});
+    c.r[0] = 1, c.r[3] = 0;  // handled; the handler's result (0: stay)
+  } else if (msg == 5 && sel == (uint32_t)kOursMain && g_pauseObj) {
+    sched::callGuest(c, kPageEvent, {0x1389});
+    sched::callGuest(c, kShowPage, {g_pauseObj});
+    sched::callGuest(c, kUiSound, {8});
+    c.r[0] = 1, c.r[3] = 0;
+  }
+}
+
+// 8011D3F8 is the audio page's handler; our page object names it too, so it is ours when r3 is.
+HLE(PauseAudioMsg) {
+  if (!g_pauseObj || c.r[3] != g_pauseObj) return;
+  c.r[0] = 1;  // never the audio code for our page
+  uint32_t page = c.r[3], msg = c.r[4];
+  c.r[3] = 0;  // the handler's result
+  static const bool log = getenv("BLITZ_MENU_LOG") != nullptr;
+  if (log && msg != 0 && msg != 5100 && msg != 5011 && msg != 5012 && msg != 5013)
+    LOG_INFO("recomp pause page msg %u (r5 %08X)", msg, c.r[5]);
+  const size_t n = pauseRows().size();
+  if (msg == 5009) {
+    for (size_t k = 0; k < n; k++)
+      if (uint32_t list = pauseList(k)) sched::callGuest(c, kRegisterList, {page, 0x100 + (uint32_t)k, list});
+    g_pauseRow = 0;
+    return;
+  }
+  if (msg == 5010) {
+    for (size_t k = 0; k < n; k++) {
+      uint32_t w = sched::callGuest(c, kWidget, {page, 0x10 + (uint32_t)k});
+      sched::callGuest(c, kSetProp, {w, 0, (uint32_t)pauseRow(k).get()});  // list entry shown
+      sched::callGuest(c, kSetFlag, {w, 0x20, 1});
+      sched::callGuest(c, kSetProp, {w, 2, kWhite});
+    }
+    highlight(c, page, 0, 0x10 + (uint32_t)g_pauseRow);
+    return;
+  }
+  if (msg < 1 || msg > 8 || !fromPausingPort(c)) return;
+  if (msg == 1 || msg == 2) {
+    size_t to = msg == 2 ? (g_pauseRow + 1) % n : (g_pauseRow + n - 1) % n;
+    highlight(c, page, 0x10 + (uint32_t)g_pauseRow, 0x10 + (uint32_t)to);
+    g_pauseRow = to;
+    sched::callGuest(c, kMoveSound, {6});
+  } else if (msg == 3 || msg == 4 || msg == 5) {
+    const Row& r = pauseRow(g_pauseRow);
+    int count = (int)r.choices.size(), v = r.get();
+    v = msg == 3 ? (v + count - 1) % count : (v + 1) % count;
+    r.set(v);
+    sched::callGuest(c, kSetProp, {sched::callGuest(c, kWidget, {page, 0x10 + (uint32_t)g_pauseRow}), 0, (uint32_t)v});
+    settings::save();
+    g_apply.fetch_or(r.apply & 0xFF);
+    sched::callGuest(c, kUiSound, {1});
+    LOG_INFO("recomp options (pause): %s -> %s", r.label, r.choices[v]);
+  } else if (msg == 8) {
+    sched::callGuest(c, kPageEvent, {0x1389});
+    sched::callGuest(c, kShowPage, {kPauseMainObj});
+    sched::callGuest(c, kUiSound, {9});
   }
 }

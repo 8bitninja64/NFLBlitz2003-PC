@@ -68,3 +68,5 @@ CARDGetSectorSize
 # Recomp Options (hle_recomp_menu.cpp): front-end screen loads (<name>.wmp by name)
 ?0x80102730 = ScreenLoad
 ?0x80126C20 = OptionsMsg
+?0x8011EC60 = PauseMainMsg
+?0x8011D3F8 = PauseAudioMsg
