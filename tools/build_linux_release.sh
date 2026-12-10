@@ -58,5 +58,8 @@ cmake -S "$src" -B "$bdir" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
   -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON -DCMAKE_DISABLE_FIND_PACKAGE_zstd=ON \
   -DCMAKE_DISABLE_FIND_PACKAGE_SQLite3=ON -DCMAKE_DISABLE_FIND_PACKAGE_absl=ON \
   -DCMAKE_DISABLE_FIND_PACKAGE_fmt=ON
+# A cached build dir (CI) keeps precompiled headers made against an older image's system headers; clang
+# rejects them when those headers' mtimes change ("has been modified since the precompiled header").
+find "$bdir" -name '*.pch' -delete 2>/dev/null || true
 cmake --build "$bdir" --target blitz
 echo "built $bdir/NFLBlitz2003"
