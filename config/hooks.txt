@@ -67,3 +67,4 @@ CARDGetSectorSize
 ?0x8004A098 = MatchCheats
 # Recomp Options (hle_recomp_menu.cpp): front-end screen loads (<name>.wmp by name)
 ?0x80102730 = ScreenLoad
+?0x80126C20 = OptionsMsg

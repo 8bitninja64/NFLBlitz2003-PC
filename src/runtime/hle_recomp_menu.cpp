@@ -17,9 +17,18 @@
 #include "hle.h"
 #include "log.h"
 #include "pad_input.h"
+#include "boot.h"
+#include "guest_sched.h"
+#include "recomp_menu.h"
 #include "settings.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <cstring>
+#include <atomic>
+#include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -107,6 +116,174 @@ int findPage(const std::vector<Chunk>& chunks, uint32_t page) {
   return -1;
 }
 
+// --- rows -----------------------------------------------------------------------------------
+// Each row edits a settings::Settings field directly (no copy of the state): get() gives the choice
+// index shown, set(i) stores choice i. Toggles have two choices (the game's left/right buttons,
+// value 0 = left); spinners cycle through their choices with left/right.
+using recompmenu::kApplyDisplay;
+using recompmenu::kApplyFullscreen;
+using recompmenu::kApplyVolume;
+constexpr uint32_t kApplyNone = 0;
+constexpr uint32_t kRestart = 0x100;  // read at startup only
+
+struct Row {
+  const char* label;
+  std::vector<const char*> choices;  // 2 + toggle: shown as the game's two-button toggle
+  bool toggle;
+  std::function<int()> get;
+  std::function<void(int)> set;
+  uint32_t apply;
+};
+
+struct Page {
+  const char* title;
+  std::vector<Row> rows;  // up to 4
+  bool restartNote = false;  // rows marked * apply at the next start
+};
+
+constexpr uint32_t kResetButton = 0x0500049F;  // focus order follows (id & 0xFFF): between the rows and the page link
+
+settings::Settings& st() { return settings::get(); }
+
+Row onOff(const char* label, bool settings::Settings::*field, uint32_t apply = kApplyNone) {
+  return {label, {"on", "off"}, true, [field] { return st().*field ? 0 : 1; },
+          [field](int i) { st().*field = i == 0; }, apply};
+}
+
+const std::vector<Page>& pages() {
+  static const std::vector<Page> p = [] {
+    std::vector<Page> v;
+    v.push_back({"display",
+                 {onOff("fullscreen", &settings::Settings::fullscreen, kApplyFullscreen),
+                  onOff("widescreen", &settings::Settings::widescreen, kApplyDisplay),
+                  onOff("stretch menus", &settings::Settings::stretchMenus),
+                  {"in-game hud", {"4:3", "full"}, true,
+                   [] { return st().hud == settings::Hud2D::Stretched ? 1 : 0; },
+                   [](int i) { st().hud = i ? settings::Hud2D::Stretched : settings::Hud2D::Centered; }, kApplyNone}}});
+    v.push_back({"graphics",
+                 {{"resolution", {"WINDOW", "960P", "1440P", "1920P", "2160P", "2880P"}, false,
+                   [] {
+                     static const float k[] = {0, 2, 3, 4, 4.5f, 6};
+                     for (int i = 0; i < 6; i++)
+                       if (std::fabs(st().resolutionScale - k[i]) < 0.01f) return i;
+                     return 0;
+                   },
+                   [](int i) {
+                     static const float k[] = {0, 2, 3, 4, 4.5f, 6};
+                     st().resolutionScale = k[i];
+                   },
+                   kApplyDisplay},
+                  {"anti-aliasing *", {"OFF", "2X MSAA", "4X MSAA", "8X MSAA"}, false,
+                   [] { return st().msaa >= 8 ? 3 : st().msaa >= 4 ? 2 : st().msaa >= 2 ? 1 : 0; },
+                   [](int i) { st().msaa = 1u << i; }, kRestart},
+                  {"texture filtering *", {"1X", "2X", "4X", "8X", "16X"}, false,
+                   [] {
+                     int i = 0;
+                     while (i < 4 && (1u << (i + 1)) <= st().anisotropy) i++;
+                     return i;
+                   },
+                   [](int i) { st().anisotropy = 1u << i; }, kRestart},
+                  onOff("texture packs *", &settings::Settings::texturePacks, kRestart)},
+                 true});
+    v.push_back({"performance",
+                 {onOff("vsync *", &settings::Settings::vsync, kRestart),
+                  onOff("show fps", &settings::Settings::showFps),
+                  {"renderer *",
+#ifdef _WIN32
+                   {"AUTO", "D3D11", "D3D12", "VULKAN"},
+#else
+                   {"AUTO", "VULKAN"},
+#endif
+                   false,
+                   [] {
+                     const auto& c = pages()[2].rows[2].choices;
+                     for (size_t i = 0; i < c.size(); i++) {
+                       std::string n = c[i];
+                       for (auto& ch : n) ch = (char)tolower((unsigned char)ch);
+                       if (n == st().backend) return (int)i;
+                     }
+                     return 0;
+                   },
+                   [](int i) {
+                     std::string n = pages()[2].rows[2].choices[i];
+                     for (auto& ch : n) ch = (char)tolower((unsigned char)ch);
+                     st().backend = n;
+                   },
+                   kRestart}},
+                 true});
+    v.push_back({"audio",
+                 {{"volume", {"0%", "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%"}, false,
+                   [] { return std::clamp((st().volume + 5) / 10, 0, 10); },
+                   [](int i) { st().volume = i * 10; }, kApplyVolume},
+                  onOff("mute", &settings::Settings::mute, kApplyVolume)}});
+    v.push_back({"input",
+                 {{"button prompts", {"AUTO", "XBOX", "PLAYSTATION", "NINTENDO", "GAMECUBE", "KEYBOARD"}, false,
+                   [] { return (int)st().buttonGlyphs; },
+                   [](int i) { st().buttonGlyphs = (settings::ButtonGlyphs)i; }, kApplyNone}}});
+    // RecompLauncher keeps the game up to date: no update check row then (as in the F1 menu).
+    const char* launcher = getenv("RECOMPLAUNCHER");
+    std::vector<Row> adv{onOff("skip intro movies", &settings::Settings::skipLogos)};
+    if (!launcher || strcmp(launcher, "1") != 0) adv.push_back(onOff("check for updates", &settings::Settings::updateCheck));
+    adv.push_back(onOff("dump textures *", &settings::Settings::dumpTextures, kRestart));
+    v.push_back({"advanced", adv, true});
+    return v;
+  }();
+  return p;
+}
+
+// Widget ids / value slots of the generated pages (the game's own use slots 0x02..0x1A and 0x80..0x8F).
+constexpr uint32_t kFirstSlot = 0x40;
+uint32_t slotOf(size_t page, size_t row) { return kFirstSlot + (uint32_t)(page * 4 + row); }
+uint32_t pageId(size_t page) { return 0x105 | (uint32_t)page << 16; }
+
+std::vector<Chunk> buildPages() {
+  std::vector<Chunk> out;
+  const auto& ps = pages();
+  for (size_t pi = 0; pi < ps.size(); pi++) {
+    const Page& pg = ps[pi];
+    Chunk strs, wom;
+    memcpy(strs.tag, "WOMS", 4);
+    memcpy(wom.tag, "WOM ", 4);
+    strs.body.resize(8);
+    putBe32(strs.body.data(), pageId(pi));
+    wom.body.resize(4);
+    putBe32(wom.body.data(), pageId(pi));
+    appendRec(wom, Rec{{0, 0, 0, 0, 640, 448, 0, pageId(pi), 0}});
+    // Category title in the game's yellow section-title style (as on the main menu's right panel).
+    appendRec(wom, Rec{{addString(strs, pg.title), 485, 92, 31, 0, 0, 0x622, kOne, kOne}});
+    static const uint32_t kRowY[] = {118, 168, 218, 268};
+    for (size_t ri = 0; ri < pg.rows.size() && ri < 4; ri++) {
+      const Row& r = pg.rows[ri];
+      uint32_t y = kRowY[ri], slot = slotOf(pi, ri), n = (uint32_t)(pi * 4 + ri);
+      if (r.toggle) {
+        appendRec(wom, Rec{{0x23, 485, y + 17, 14, 0, 0x4340 + n, slot << 16, kOne, kOne}});
+      } else {
+        appendRec(wom, Rec{{0x32, 485, y + 17, 14, 0, 0x2240 + n, slot << 16, kOne, kOne}});
+      }
+      appendRec(wom, Rec{{addString(strs, r.label), 485, y, 31, 0, 0, 0x202, kOne, kOne}});
+      if (r.toggle) {
+        appendRec(wom, Rec{{addString(strs, r.choices[0]), 438, y + 22, 31, 0, 0, 2, kOne, kOne}});
+        appendRec(wom, Rec{{addString(strs, r.choices[1]), 532, y + 22, 31, 0, 0, 2, kOne, kOne}});
+      } else {
+        appendRec(wom, Rec{{addString(strs, "x"), 485, y + 22, 31, 0, 0x0240 + n, 2, kOne, kOne}});
+      }
+    }
+    bool last = pi + 1 == ps.size();
+    if (last) {  // Reset to defaults: a plain button (the screen code ignores its action; OptionsMsg acts on it)
+      appendRec(wom, Rec{{0x32, 485, kRowY[3] + 17, 14, 0, kResetButton, 0, kOne, kOne}});
+      appendRec(wom, Rec{{addString(strs, "reset to defaults"), 485, kRowY[3] + 22, 31, 0, 0, 2, kOne, kOne}});
+    }
+    if (pg.restartNote) appendRec(wom, Rec{{addString(strs, "* applies at the next start"), 485, 322, 31, 0, 0, 2, kOne, kOne}});
+    // Page link at the bottom, the game's own sub-page buttons: "more options" (0x02: next sub-page) and,
+    // on the last page, "prev options" (0x03: previous sub-page; 0x02 there does not wrap around).
+    appendRec(wom, Rec{{0x32, 485, 347, 14, 0, (last ? 0x03000000u : 0x02000000u) | (0x04A0 + (uint32_t)pi), 0, kOne, kOne}});
+    appendRec(wom, Rec{{addString(strs, last ? "prev options" : "more options"), 485, 352, 31, 0, 0, 2, kOne, kOne}});
+    out.push_back(std::move(strs));
+    out.push_back(std::move(wom));
+  }
+  return out;
+}
+
 constexpr uint32_t kMainPage = 0x40000000, kRecompPage = 0x105;
 constexpr uint32_t kRecompButton = 0x01000000 | kRecompPage;
 
@@ -152,20 +329,9 @@ std::vector<uint8_t> buildOptions(const std::vector<uint8_t>& orig) {
   insertRec(wom, labelAt, lab);       // before EXIT's label (later index first)
   insertRec(wom, buttons[4], btn);    // before EXIT's button: navigation follows record order
 
-  // The page: a clone of play options' layout with one on/off row (PoC).
-  Chunk ps, pw;
-  memcpy(ps.tag, "WOMS", 4);
-  memcpy(pw.tag, "WOM ", 4);
-  ps.body.resize(8);
-  putBe32(ps.body.data(), kRecompPage);
-  pw.body.resize(4);
-  putBe32(pw.body.data(), kRecompPage);
-  appendRec(pw, Rec{{0, 0, 0, 0, 640, 448, 0, kRecompPage, 0}});
-  appendRec(pw, Rec{{0x23, 485, 115, 14, 0, 0x4320, 0x1B0000, kOne, kOne}});  // toggle, slot 0x1B
-  appendRec(pw, Rec{{addString(ps, "widescreen"), 485, 98, 31, 0, 0, 0x202, kOne, kOne}});
-  appendRec(pw, Rec{{addString(ps, "on"), 438, 120, 31, 0, 0, 2, kOne, kOne}});
-  appendRec(pw, Rec{{addString(ps, "off"), 532, 120, 31, 0, 0, 2, kOne, kOne}});
-  chunks.insert(chunks.begin() + mi + 2, {ps, pw});
+  // The pages, after the main page's pair (their order in the file does not matter to the game).
+  std::vector<Chunk> pages = buildPages();
+  chunks.insert(chunks.begin() + mi + 2, pages.begin(), pages.end());
   return serialize(chunks);
 }
 
@@ -191,4 +357,105 @@ HLE(ScreenLoad) {
     name += (char)ch;
   }
   padinput::screenLoaded(name);
+}
+
+// --- the Options screen's message handler ---------------------------------------------------
+// 80126C20(screen, msg): 5009 registers the spinners' choice lists (800FF188(screen,
+// page<<16 | text id, const char** list)), 5010 sets the value slots from the game's settings
+// (800FBA30(screen, slot, value)), 5014 reads them back when the screen is left
+// (800FB1F8(screen, slot) -> widget, value at +0x30).
+namespace {
+
+constexpr uint32_t kRegisterList = 0x800FF188, kSetSlot = 0x800FBA30, kFindSlot = 0x800FB1F8;
+std::atomic<uint32_t> g_apply{0};
+uint32_t g_focus = 0;  // the highlighted widget (msg 5006: page << 16 | widget id & 0xFFF)
+
+// Guest copies of the spinners' choice lists, one NULL-terminated char* array per row.
+uint32_t guestList(size_t page, size_t row) {
+  static std::map<uint32_t, uint32_t> lists;
+  uint32_t key = (uint32_t)(page * 4 + row);
+  if (auto it = lists.find(key); it != lists.end()) return it->second;
+  const auto& ch = pages()[page].rows[row].choices;
+  size_t bytes = 4 * (ch.size() + 1);
+  for (const char* s : ch) bytes += strlen(s) + 1;
+  uint32_t base = guest::allocReserved((uint32_t)bytes);
+  if (!base) return 0;
+  uint32_t str = base + 4 * (uint32_t)(ch.size() + 1);
+  for (size_t i = 0; i < ch.size(); i++) {
+    guest::wr32(base + 4 * (uint32_t)i, str);
+    for (const char* s = ch[i];; s++) {
+      guest::wr8(str++, (uint8_t)*s);
+      if (!*s) break;
+    }
+  }
+  guest::wr32(base + 4 * (uint32_t)ch.size(), 0);
+  lists[key] = base;
+  return base;
+}
+
+uint32_t slotValue(guest::Ctx& c, uint32_t screen, uint32_t slot, bool* ok) {
+  uint32_t w = sched::callGuest(c, kFindSlot, {screen, slot});
+  *ok = w != 0;
+  return w ? guest::rd32(w + 0x30) : 0;
+}
+
+}  // namespace
+
+uint32_t recompmenu::takeApply() { return g_apply.exchange(0); }
+
+HLE(OptionsMsg) {
+  static const bool log = getenv("BLITZ_MENU_LOG") != nullptr;
+  uint32_t screen = c.r[3], msg = c.r[4];
+  if (log) LOG_INFO("options msg %u (screen %08X, r5 %08X)", msg, screen, c.r[5]);
+  const auto& ps = pages();
+  if (msg == 5009) {
+    for (size_t pi = 0; pi < ps.size(); pi++)
+      for (size_t ri = 0; ri < ps[pi].rows.size(); ri++)
+        if (!ps[pi].rows[ri].toggle)
+          if (uint32_t list = guestList(pi, ri))
+            sched::callGuest(c, kRegisterList, {screen, 0x01050000u | (0x0240 + (uint32_t)(pi * 4 + ri)), list});
+  } else if (msg == 5010) {
+    for (size_t pi = 0; pi < ps.size(); pi++)
+      for (size_t ri = 0; ri < ps[pi].rows.size(); ri++)
+        sched::callGuest(c, kSetSlot, {screen, slotOf(pi, ri), (uint32_t)ps[pi].rows[ri].get()});
+  } else if (msg == 5006) {
+    g_focus = c.r[5];
+  } else if (msg == 2 && (g_focus & 0xFFFF0FFF) == (0x01050000u | (kResetButton & 0xFFF))) {
+    // Reset to defaults: every row's setting back to its default, shown at once.
+    settings::Settings def;
+    settings::Settings& cur = st();
+    std::string disc = cur.disc, discFor = cur.discFor;
+    uint64_t cheats = cur.cheats;
+    int ww = cur.windowWidth, wh = cur.windowHeight;
+    cur = def;
+    cur.disc = disc, cur.discFor = discFor, cur.cheats = cheats, cur.windowWidth = ww, cur.windowHeight = wh;
+    uint32_t apply = 0;
+    for (size_t pi = 0; pi < ps.size(); pi++)
+      for (size_t ri = 0; ri < ps[pi].rows.size(); ri++) {
+        sched::callGuest(c, kSetSlot, {screen, slotOf(pi, ri), (uint32_t)ps[pi].rows[ri].get()});
+        apply |= ps[pi].rows[ri].apply;
+      }
+    settings::save();
+    g_apply.fetch_or(apply & 0xFF);
+    LOG_INFO("recomp options: reset to defaults");
+  } else if (msg == 3 || msg == 5014) {
+    // 3: a value changed (applied live); 5014: the screen is being left.
+    uint32_t apply = 0;
+    bool changed = false;
+    for (size_t pi = 0; pi < ps.size(); pi++)
+      for (size_t ri = 0; ri < ps[pi].rows.size(); ri++) {
+        const Row& r = ps[pi].rows[ri];
+        bool ok;
+        uint32_t v = slotValue(c, screen, slotOf(pi, ri), &ok);
+        if (!ok || v >= r.choices.size() || (int)v == r.get()) continue;
+        r.set((int)v);
+        apply |= r.apply;
+        changed = true;
+      }
+    if (changed) {
+      settings::save();
+      g_apply.fetch_or(apply & 0xFF);
+      LOG_INFO("recomp options: saved (apply flags %X)", apply);
+    }
+  }
 }

@@ -158,6 +158,20 @@ DolRecomp, ModernGekko). Aurora is MIT; Dusklight/SMS/Prime decomps and AxioDL/m
 - Synthesized arrow keys in tests need KEYEVENTF_EXTENDEDKEY, else Windows sends numpad keys (numpad
   2/4/6/8 are the C-stick here). Real arrow keys reach ImGui.
 
+## Recomp Options (the game's own Options menu)
+- hle_recomp_menu.cpp + disc_overlay.cpp: Options.wmp (shell.zip, index shell.ziH; paths are disc-root
+  relative) is rewritten when first read: left buttons respaced, a "recomp options" button (page 0x105)
+  and six sub-pages 0x105 | n<<16 (display, graphics, performance, audio, input, advanced) built from
+  the game's own widget records (toggle 0x43NN, spinner 0x22NN + text 0x02NN, slots 0x40+, "more
+  options" 0x02.., "prev options" 0x03.. on the last page; it does not wrap). BLITZ_NO_RECOMP_MENU=1 off.
+- Pre-hook OptionsMsg on the screen handler 80126C20 (r4 msg): 5009 registers choice lists, 5010 sets
+  slots from settings, 3 (value changed) and 5014 (leave) write changes to settings + save + post apply
+  flags (recomp_menu.h; main_window applies fullscreen/display/volume), 2 on the reset button
+  (id 0x0500049F) = Reset to Defaults (keeps disc, cheats, window size). BLITZ_MENU_LOG=1 logs messages.
+- Scripted input: `<Screen>[#k]+<n>:BTN` steps count from the k-th load of a screen (ScreenLoad pre-hook
+  on 80102730): retrace numbers and BLITZ_SHOT frame numbers drift apart by hundreds of frames.
+- Not native yet: pause menu (InGameShell.wmp, other handler) and key rebinding (F1 overlay only).
+
 ## Debugging
 - `BLITZ_WATCHDOG=<s>`: per-thread last functions + loop back-edge, guest back-chain stacks, GX stats.
   Host crashes are logged with the same traces (crash filter in log.cpp).
