@@ -325,7 +325,8 @@ RenderWare 801D13C8..80227364.
 - Memory card: saving verified (2026-12-11): tools/card_save_input.txt (BLITZ_INPUT) makes Create-A-Player
   "AAA" (name/PIN finished with START; "create new player?" YES) and SAVE writes PLAYERDATA01 + PLAYERS
   (CARDCreate/Write/SetStatus ok, 1 block each); the next boot says "loaded 1 unique player record".
-  Player records (Exhibition name/PIN) are only written after a finished game; quitting saves nothing.
+  Player records (Exhibition name/PIN) were not written by name entry, match start or quitting; probably
+  after a finished game (untested).
 - Code split: blitz_game.dll (recompiled game) + runtime exe; menu Controls tab rebinds keyboard keys.
 - Glare (white field at the snap): the stadium-shadow pass (blend 0x2FD: dst*0.62 + dst*(1-dstA))
   brightened where the field's alpha was wrong because Aurora read reused vertex/palette memory late.
