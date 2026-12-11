@@ -597,6 +597,11 @@ int main(int argc, char** argv) {
     config.userPath = auroraUser.c_str();
     config.cachePath = auroraCache.c_str();
   }
+#ifdef _WIN32
+  // Aurora's own default (SDL_GetPrefPath) is the same folder but ignores %APPDATA%, which settings.ini
+  // follows: a run with another APPDATA (tests) wrote the real memory card.
+  else config.userPath = auroraUser.c_str();
+#endif
   config.logCallback = auroraLog;
   config.logLevel = getenv("BLITZ_AURORA_DEBUG") ? LOG_DEBUG : LOG_INFO;
   config.windowWidth = st.windowWidth > 0 ? (uint32_t)st.windowWidth : 1280;

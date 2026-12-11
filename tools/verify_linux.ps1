@@ -10,7 +10,7 @@
 # Checks: the module compiled and loaded; a real GPU adapter (not Aurora's Null fallback, which runs
 # the game with sound and no picture); still running at the end; no FATAL/crash; a match started;
 # frames keep being presented; the audio is audible (tools/wavstat.py).
-#   powershell -ExecutionPolicy Bypass -File tools/verify_linux.ps1 [-Seconds 300] [-Every 30] [-Reuse]
+#   powershell -ExecutionPolicy Bypass -File tools/verify_linux.ps1 [-Seconds 300] [-Every 30] [-Reuse] [-InputFile script.txt]
 # WSL GPU: Mesa's d3d12 driver (GALLIUM_DRIVER=d3d12, Dawn's OpenGL ES backend); on a laptop with two
 # GPUs, -Gpu picks the D3D12 adapter by name (the integrated one fails with EGL_BAD_MATCH).
 # -LinuxEnv 'K=V K2=V2' adds Linux environment, e.g. 'BLITZ_BACKEND=vulkan BLITZ_CPU_GPU=1' (Mesa's
@@ -22,7 +22,7 @@
 # tools/verify_distros.ps1 runs the whole list.
 param([int]$Seconds = 300, [int]$Every = 30, [string]$BuildDir = "/root/blitz-ci", [string]$Gpu = "NVIDIA",
       [string]$Disc = "NFL Blitz 2003 (USA).iso", [string]$Distro = "", [string]$LinuxEnv = "", [switch]$Reuse,
-      [string]$Image = "", [switch]$Rebuild, [switch]$SkipPackage)
+      [string]$Image = "", [switch]$Rebuild, [switch]$SkipPackage, [string]$InputFile = "")
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 # The disc: a given relative path is the caller's, the default name the repository root's.
@@ -53,6 +53,8 @@ Get-ChildItem $out -Filter "shot_*.png" | Remove-Item
 $wslRoot = WslPath $root
 $wslOut = WslPath $out
 $wslDisc = WslPath $Disc
+# -InputFile <file>: another BLITZ_INPUT script (e.g. menu checks) instead of tools/verify_input.txt.
+$wslInput = if ($InputFile) { WslPath $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InputFile) } else { "$wslRoot/tools/verify_input.txt" }
 $wslArgs = @(); if ($Distro) { $wslArgs += @('-d', $Distro) }
 $dir = if ($Image) { "/root/blitz-verify-$Image" } else { "/root/blitz-verify" }
 
@@ -95,7 +97,7 @@ pkg=/root/blitz-verify-pkg/NFLBlitz2003
 cd '$wslRoot'
 $(if (-not $SkipPackage) { "sh tools/package_linux.sh '$BuildDir' `"`$pkg`"" })
 $fresh
-cp '$wslRoot/tools/verify_input.txt' '$dir/soak_input.txt'
+cp '$wslInput' '$dir/soak_input.txt'
 set +e
 $launch
 "@ -replace "`r", "" | Set-Content -NoNewline -Encoding ascii "$out\run.sh"

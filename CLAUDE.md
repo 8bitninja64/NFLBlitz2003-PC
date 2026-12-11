@@ -98,6 +98,11 @@ DolRecomp, ModernGekko). Aurora is MIT; Dusklight/SMS/Prime decomps and AxioDL/m
   shipped build inputs (recompiler, config, module-side sources, make_module); else it is rebuilt (an
   update would otherwise keep an old module). Development builds (no tools/ beside the exe) skip it.
 - User dir via SDL_GetPrefPath on Linux ($XDG_DATA_HOME), the same rule as Aurora's card/caches.
+- Windows: Aurora's userPath is always the app's data folder (%APPDATA%\NFL Blitz 2003); Aurora's own
+  default (SDL) ignores the APPDATA variable, so test runs with a temporary APPDATA used the real card.
+- Linux menu checks: `verify_linux.ps1 -InputFile tools/verify_pause_input.txt -LinuxEnv
+  'BLITZ_BACKEND=vulkan BLITZ_CPU_GPU=1 BLITZ_MENU_LOG=1' -Seconds 900` (pause menu Recomp Options;
+  verified 2026-12-11, main-menu pages too). -Seconds includes the first-start compile (~3 min).
 - src/runtime/guest_sched.h was sched.h: on Linux it shadowed the system <sched.h> (pthread.h).
 - **Test: `tools/verify_linux.ps1`** (NBA Hangtime's verify_linux approach): packages, unpacks into
   /root/blitz-verify, first-start compile, tools/verify_input.txt (menu presses until the players' match,
@@ -317,10 +322,13 @@ RenderWare 801D13C8..80227364.
   overlay that pauses the game, FPS counter, settings.ini, disc picker with remembered path.
 - Audio: AX command lists processed on the host (verified by recording, not yet by ear). Not modelled:
   polyphase SRC filter (cubic instead), ITD/HRTF, low-pass filter, compressor; the title is silent.
-- Memory card: detection, mount/check, directory and open work; writing a save not yet exercised.
+- Memory card: saving verified (2026-12-11): tools/card_save_input.txt (BLITZ_INPUT) makes Create-A-Player
+  "AAA" (name/PIN finished with START; "create new player?" YES) and SAVE writes PLAYERDATA01 + PLAYERS
+  (CARDCreate/Write/SetStatus ok, 1 block each); the next boot says "loaded 1 unique player record".
+  Player records (Exhibition name/PIN) are only written after a finished game; quitting saves nothing.
 - Code split: blitz_game.dll (recompiled game) + runtime exe; menu Controls tab rebinds keyboard keys.
 - Glare (white field at the snap): the stadium-shadow pass (blend 0x2FD: dst*0.62 + dst*(1-dstA))
   brightened where the field's alpha was wrong because Aurora read reused vertex/palette memory late.
   Fixed by the bridge's snapshots: 0 glare frames in 6 scan runs (was ~1 in 3).
 - First-run compile verified from a tools/package.ps1 folder (44 s, then cached in %APPDATA%).
-- Open: card writes untested; memory growth over long sessions; RVZ discs untested.
+- Open: memory growth over long sessions; RVZ discs untested.
