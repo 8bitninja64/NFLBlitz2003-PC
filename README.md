@@ -29,7 +29,7 @@ audio through a host implementation of the GameCube's audio DSP, input through S
   them on the matchup screen
 - **Its own launcher**: setup (your disc, the one-time compile, a graphics preset), the game's settings,
   texture packs, updates and problem reports, usable with a controller; Esc > Open Launcher goes back
-  to it
+  to it. It wears the game's title art, made from your own disc during setup
 - Gamepads, GameCube controller adapters and keyboard; rumble
 - Memory card saves (Dolphin-compatible GCI folder)
 - Reaches the title screen in about 6 seconds (skips the logo movies and the intro; optional)

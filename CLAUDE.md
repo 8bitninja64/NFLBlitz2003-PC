@@ -358,9 +358,13 @@ RenderWare 801D13C8..80227364.
   turns off the game's own updater (the Update page then says the launcher keeps the game up to date; the Esc
   footer drops its Update button); options rows use settings.ini's own keys/values; texture packs are the mods
   page (Textures/GO3E5D, switch display/texture_packs); cheats stay in the game (one hex-mask key).
-- Disc art for the launcher was skipped: shell.zip/.ziH art is RenderWare texture dictionaries (.gtd) of
-  128x128 tiles laid out by .wmp files, and opening.bnr is 96x32; the launcher keeps its own look in Blitz
-  colours (theme in recomp-hub.toml).
+- Launcher art (v1.5.1, src/app/launcher_art.cpp): --prepare writes {data}/launcher/background.png (796x448: the
+  title screen, AttractMode page 0, without the logo and the Midway badge, right of a strip mirroring the
+  backdrop layers) and logo.png (the logo sprite) from the disc; recomp-hub.toml [artwork.prepared]. Formats
+  are documented at the top of the file: .gtd = RenderWare texture dictionary (C8 + RGB5A3 palette, RGBA8,
+  CMPR tiles), .wmp WIP = 40-byte piece records chained into sprites, WOM page 0 = placements (sprite record
+  index, x, y, layer, scale). Logo/badge are found by their tiles (AttractMode_1808 / _7008). PNGs via zlib
+  (ZLIB::ZLIB from Aurora). Upgrading players get the art at the launcher's after-update Set Up (stamp).
 - Esc menu panes are ImGuiChildFlags_NavFlattened so a pad or the arrow keys reach Resume / Open Launcher / Quit.
 - Testing on Windows: run the package with APPDATA/LOCALAPPDATA pointed at build/hubtest (Recomp Hub reads
   APPDATA for {appdata}, so both stay isolated). Automated input: quick synthetic key taps and clicks are often

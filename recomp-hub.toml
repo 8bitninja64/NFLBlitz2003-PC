@@ -70,6 +70,12 @@ args = ["--prepare", "--disc={input:game}"]
 done = ["{data}/module_build/build.done"]
 stamp = ["{input:game}"]
 
+# The title screen's art, made by --prepare from the player's own disc (src/app/launcher_art.cpp);
+# never shipped. Until it exists the launcher uses its own look in the colours below.
+[artwork.prepared]
+background = "{data}/launcher/background.png"
+logo = "{data}/launcher/logo.png"
+
 # The game's menus: deep blue plates, yellow highlights, capital letters.
 [theme]
 primary = "#1D4E9E"

@@ -3,6 +3,7 @@
 // "progress <0..1> <text>" lines on stdout and kept in module_build/build.log.
 #include "prepare.h"
 
+#include "launcher_art.h"
 #include "log.h"
 
 #include <cstdio>
@@ -224,6 +225,9 @@ int run(int argc, char** argv, guest::BootOptions boot) {
   boot.prepareOnly = true;
   progress(0, "Checking your disc");
   if (guest::bootFromArgs(argc, argv, &boot)) {
+    // The launcher's pictures (recomp-hub.toml [artwork.prepared]) from the disc's title screen.
+    progress(0.99, "Making the launcher's pictures");
+    launcher_art::write(boot.userDir + "/launcher");
     progress(1, boot.alreadyBuilt ? "Already built" : "Game code compiled");
     return 0;
   }

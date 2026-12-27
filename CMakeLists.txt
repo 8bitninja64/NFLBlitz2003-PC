@@ -87,7 +87,7 @@ target_link_libraries(blitz_headless PRIVATE blitz_runtime aurora::gx aurora::vi
 add_library(blitz_gx OBJECT src/runtime/gx_bridge.cpp)
 target_link_libraries(blitz_gx PUBLIC blitz_runtime aurora::core aurora::gx aurora::vi aurora::pad)
 add_executable(blitz src/app/main_window.cpp src/app/overlay.cpp src/app/frame_shot.cpp src/app/update_check.cpp
-  src/app/pad_glyphs.cpp src/app/test_pad.cpp src/app/prepare.cpp src/app/launcher_link.cpp)
+  src/app/pad_glyphs.cpp src/app/test_pad.cpp src/app/prepare.cpp src/app/launcher_link.cpp src/app/launcher_art.cpp)
 # The version the updater compares with the latest GitHub release (CI passes the release tag).
 set(_blitz_version "dev")
 if (DEFINED ENV{BLITZ_VERSION} AND NOT "$ENV{BLITZ_VERSION}" STREQUAL "")
@@ -109,7 +109,7 @@ target_include_directories(blitz PRIVATE "${BLITZ_JSON_DIR}")
 if (TARGET blitz_game)
   add_dependencies(blitz blitz_game)
 endif()
-target_link_libraries(blitz PRIVATE blitz_gx blitz_runtime aurora::main)
+target_link_libraries(blitz PRIVATE blitz_gx blitz_runtime aurora::main ZLIB::ZLIB)  # ZLIB: launcher_art PNGs
 target_include_directories(blitz PRIVATE extern/aurora/lib)
 set_target_properties(blitz PROPERTIES OUTPUT_NAME "NFLBlitz2003")
 if (NOT WIN32)
