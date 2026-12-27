@@ -598,6 +598,7 @@ bool restart(int argc, char** argv) {
         i++;
         continue;
       }
+      if (std::wstring(args[i]).rfind(L"--disc=", 0) == 0) continue;  // the launcher's form
       cmd += L" \"" + std::wstring(args[i]) + L"\"";
     }
     LocalFree(args);
@@ -618,6 +619,7 @@ bool restart(int argc, char** argv) {
       i++;
       continue;
     }
+    if (!strncmp(argv[i], "--disc=", 7)) continue;  // the launcher's form
     args.push_back(argv[i]);
   }
   args.push_back(nullptr);

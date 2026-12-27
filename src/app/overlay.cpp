@@ -4,6 +4,7 @@
 #include "pad_glyphs.h"
 #include "settings.h"
 #include "update_check.h"
+#include "launcher_link.h"
 
 #include <SDL3/SDL_gamepad.h>
 #include <SDL3/SDL_keyboard.h>
@@ -452,7 +453,7 @@ void drawUpdate(settings::Settings& st, bool* changed) {
   ImGui::Text("This version: %s", update::version());
   ImGui::Spacing();
   if (update::managedByLauncher()) {
-    ImGui::TextWrapped("RecompLauncher keeps this game up to date.");
+    ImGui::TextWrapped("The launcher keeps this game up to date.");
     return;
   }
   switch (r.state) {
@@ -591,7 +592,7 @@ void drawSettings() {
   float sideW = size.x * 0.22f;
   bool changed = false;
   // Sections.
-  ImGui::BeginChild("##sections", ImVec2(sideW, -footer), ImGuiChildFlags_None);
+  ImGui::BeginChild("##sections", ImVec2(sideW, -footer), ImGuiChildFlags_NavFlattened);
   ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign, ImVec2(0.1f, 0.5f));
   for (int i = 0; i < kSectionCount; i++) {
     bool sel = g_section == i;
@@ -610,7 +611,7 @@ void drawSettings() {
   ImGui::EndChild();
   ImGui::SameLine();
   // Content.
-  ImGui::BeginChild("##content", ImVec2(0, -footer), ImGuiChildFlags_AlwaysUseWindowPadding);
+  ImGui::BeginChild("##content", ImVec2(0, -footer), ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);
   ImGui::PushFont(g_fontTitle);
   ImGui::TextColored(kGold, "%s", kSectionNames[g_section]);
   ImGui::PopFont();
@@ -631,25 +632,42 @@ void drawSettings() {
   }
   ImGui::PopItemWidth();
   ImGui::EndChild();
-  // Footer: controller hints and the resume/quit buttons.
+  // Footer: controller hints and the resume/quit buttons. Update (highlighted when a newer release is
+  // out; not when a launcher keeps the game up to date: the Update section says so), Resume, Open
+  // Launcher (when there is one), Quit game (asks first).
   ImGui::Spacing();
-  footerHints();
-  // Update (highlighted when a newer release is out), Resume, Quit game (asks first).
-  const bool updateReady = update::checkStatus().state == update::Release::Available;
+  const bool showUpdate = !update::managedByLauncher();
+  const bool updateReady = showUpdate && update::checkStatus().state == update::Release::Available;
   const char* updateLabel = updateReady ? "Update available" : "Update";
   const ImGuiStyle& style = ImGui::GetStyle();
-  auto width = [&](const char* s) { return ImGui::CalcTextSize(s).x + style.FramePadding.x * 2; };
-  ImGui::SetCursorPosX(ImGui::GetWindowContentRegionMax().x - width(updateLabel) - width("Resume") - width("Quit game") -
-                       style.ItemSpacing.x * 2);
-  if (updateReady) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.42f, 0.08f, 1.0f));
-  if (ImGui::Button(updateLabel)) {
-    g_section = kUpdate;
-    g_focusTo = Focus::Content;
+  auto width = [&](const char* s) { return ImGui::CalcTextSize(s).x + style.FramePadding.x * 2 + style.ItemSpacing.x; };
+  const bool hasLauncher = g_actions.openLauncher && launcher::available();
+  const float buttonsX = ImGui::GetWindowContentRegionMax().x - width("Resume") - width("Quit game") +
+                         style.ItemSpacing.x - (showUpdate ? width(updateLabel) : 0.0f) -
+                         (hasLauncher ? width("Open Launcher") : 0.0f);
+  // The hints give way to the buttons in a narrow window (cut off, never drawn under them).
+  const ImVec2 rowMin = ImGui::GetCursorScreenPos();
+  const float rowH = ImGui::GetFrameHeightWithSpacing();
+  ImGui::PushClipRect(ImVec2(rowMin.x - style.WindowPadding.x, rowMin.y),
+                      ImVec2(ImGui::GetWindowPos().x + buttonsX - style.ItemSpacing.x, rowMin.y + rowH), true);
+  footerHints();
+  ImGui::PopClipRect();
+  ImGui::SetCursorPosX(buttonsX);
+  if (showUpdate) {
+    if (updateReady) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.42f, 0.08f, 1.0f));
+    if (ImGui::Button(updateLabel)) {
+      g_section = kUpdate;
+      g_focusTo = Focus::Content;
+    }
+    if (updateReady) ImGui::PopStyleColor();
+    ImGui::SameLine();
   }
-  if (updateReady) ImGui::PopStyleColor();
-  ImGui::SameLine();
   if (ImGui::Button("Resume")) g_open = false;
   ImGui::SameLine();
+  if (hasLauncher) {
+    if (ImGui::Button("Open Launcher")) g_actions.openLauncher();
+    ImGui::SameLine();
+  }
   if (ImGui::Button("Quit game")) ImGui::OpenPopup("Quit?");
   if (ImGui::BeginPopupModal("Quit?", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove)) {
     ImGui::Text("Quit NFL Blitz 2003?");

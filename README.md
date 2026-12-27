@@ -27,6 +27,9 @@ audio through a host implementation of the GameCube's audio DSP, input through S
   **cheats** — the game's own codes (infinite turbo, big / huge / team big heads, fast passes,
   fast running, power-ups, super field goals, no punting, chrome ball and more) without entering
   them on the matchup screen
+- **Its own launcher**: setup (your disc, the one-time compile, a graphics preset), the game's settings,
+  texture packs, updates and problem reports, usable with a controller; Esc > Open Launcher goes back
+  to it
 - Gamepads, GameCube controller adapters and keyboard; rumble
 - Memory card saves (Dolphin-compatible GCI folder)
 - Reaches the title screen in about 6 seconds (skips the logo movies and the intro; optional)
@@ -42,7 +45,12 @@ audio through a host implementation of the GameCube's audio DSP, input through S
    including 2026) with *Desktop development with C++*, *C++ Clang tools for Windows* and
    *C++ CMake tools for Windows*. They are needed once: on its
    first start the game compiles itself from your disc (about a minute).
-3. Run `NFLBlitz2003.exe` and pick your `NFL Blitz 2003 (USA)` disc image when asked.
+3. Run `NFLBlitz2003.exe`. The NFL Blitz 2003 Launcher opens: it asks for your
+   `NFL Blitz 2003 (USA)` disc image, compiles the game code from it once and then starts the game
+   with Play. Its Settings change the same options as the game's menus. *Skip the launcher* (on its
+   main page) makes `NFLBlitz2003.exe` start the game directly from then on; Esc > Open Launcher in the
+   game brings it back. `NFLBlitz2003.exe --no-launcher` (or `--disc <image>`) always starts the game
+   itself.
 
 ## Playing on Linux
 
@@ -52,7 +60,9 @@ audio through a host implementation of the GameCube's audio DSP, input through S
    Tumbleweed and newer) and needs a Vulkan driver (Mesa or
    NVIDIA's, standard on current distributions and the Steam Deck). The OpenGL ES fallback does not
    draw the game correctly yet.
-2. Run `NFLBlitz2003/NFLBlitz2003` and pick your disc image when asked (needs `zenity` or `kdialog`,
+2. Run `NFLBlitz2003/NFLBlitz2003`: the NFL Blitz 2003 Launcher opens, asks for your disc image and
+   compiles the game code once, as on Windows. Started with `--no-launcher`, the game picks the disc
+   itself (needs `zenity` or `kdialog`,
    which desktops including the Steam Deck have; otherwise start it with
    `--disc "path/to/NFL Blitz 2003 (USA).iso"`). The first start compiles the game code from your disc
    with the compiler the package carries (Zig): a window asks first and shows the progress (a minute
@@ -61,7 +71,9 @@ audio through a host implementation of the GameCube's audio DSP, input through S
    `~/.local/share/NFL Blitz 2003/module_build/build.log`.
 
 **Steam Deck:** unpack it in Desktop Mode (e.g. into `~/Games`), start `NFLBlitz2003` once there to
-pick the disc and compile, then add it to Steam (*Add a Non-Steam Game*) to play in Game Mode. To
+pick the disc and compile, then add `NFLBlitz2003` to Steam (*Add a Non-Steam Game*) to play in Game
+Mode (the launcher works with the Deck's controls; turn on *Skip the launcher* to go straight to the
+game). To
 start with a particular disc image, set the shortcut's Launch Options to
 `--disc "/path/to/NFL Blitz 2003 (USA).iso"`.
 
@@ -138,6 +150,9 @@ Windows: `%APPDATA%\NFL Blitz 2003\` — Linux: `~/.local/share/NFL Blitz 2003/`
   other libraries listed in `licenses/` of the release
 - [AxioDL/musyx](https://github.com/AxioDL/musyx) (CC0), used as the reference for the MusyX audio
   microcode, and the CC0 GameCube decompilation projects whose SDK knowledge helped identify functions
+- The launcher (`launcher.exe` / `launcher` in the release) is an unmodified build of
+  [Recomp Hub](https://github.com/8bitninja64/recomp-hub) (GPL-3.0-or-later; `LICENSE-launcher.txt`,
+  its source at that address), described to it by `recomp-hub.toml`
 - Developer notes: `CLAUDE.md`, `docs/`
 
 ## License

@@ -333,3 +333,36 @@ RenderWare 801D13C8..80227364.
   Fixed by the bridge's snapshots: 0 glare frames in 6 scan runs (was ~1 in 3).
 - First-run compile verified from a tools/package.ps1 folder (44 s, then cached in %APPDATA%).
 - Open: memory growth over long sessions; RVZ discs untested.
+
+## The game's launcher (Recomp Hub) in the releases (2026-12-27, v1.5)
+- Same treatment as Tenchu Z v0.6.0: the Windows zip and the Linux tar.xz carry an unmodified Recomp Hub
+  release as launcher(.exe) + LICENSE-launcher.txt (GPL-3.0-or-later) + THIRD_PARTY_NOTICES.txt, described by
+  recomp-hub.toml next to the game. Recomp Hub >= 0.2.0 names itself "NFL Blitz 2003 Launcher". Player-facing
+  text says "the launcher"; the README credits Recomp Hub once. Never change Recomp Hub for this game.
+- tools/fetch_launcher.py windows|linux downloads the pinned release (0.2.0, SHA-256 per asset) into
+  build/launcher/; CI passes it to package.ps1 -Launcher / package_linux.sh LAUNCHER_DIR and fails without it.
+- src/app/launcher_link.cpp: NFLBlitz2003(.exe) with no arguments opens the launcher next to it and exits
+  (any argument, e.g. --no-launcher or --disc, or RECOMPLAUNCHER / RECOMPLAUNCHER_DATA / RECOMP_HUB_RETURN /
+  BLITZ_NO_LAUNCHER / BLITZ_INPUT / BLITZ_SHOT / BLITZ_AUTO_BUILD plays directly). Started without --show-hub,
+  so the launcher's "Skip the launcher" starts the game at once. Esc menu > Open Launcher (shown when a launcher
+  waits or is next to the game) writes the RECOMP_HUB_RETURN file and quits, or starts the launcher with
+  --show-hub. Restarts (update, Restart now) clear RECOMP_HUB_RETURN and set BLITZ_NO_LAUNCHER.
+- The exe is a console program: started by the launcher (RECOMP_HUB_RETURN) or to open it, it hides a console
+  window it owns alone (a terminal's console stays). Under the launcher the log also goes to
+  {data}/logs/NFLBlitz2003.log, which the launcher's problem report collects.
+- The manifest: --prepare (src/app/prepare.cpp) is the "code" step. Its stamp is the disc, and Recomp Hub adds
+  the program file: after an update the launcher sends the player to Set Up, where the step finishes at once
+  ("Already built") or recompiles when the build inputs changed (boot_args.cpp module stamp), with the
+  launcher's progress bar instead of the game's own first-start compile. build.done alone would stay after an
+  update and leave the recompile to the game's first start. env RECOMPLAUNCHER=1
+  turns off the game's own updater (the Update page then says the launcher keeps the game up to date; the Esc
+  footer drops its Update button); options rows use settings.ini's own keys/values; texture packs are the mods
+  page (Textures/GO3E5D, switch display/texture_packs); cheats stay in the game (one hex-mask key).
+- Disc art for the launcher was skipped: shell.zip/.ziH art is RenderWare texture dictionaries (.gtd) of
+  128x128 tiles laid out by .wmp files, and opening.bnr is 96x32; the launcher keeps its own look in Blitz
+  colours (theme in recomp-hub.toml).
+- Esc menu panes are ImGuiChildFlags_NavFlattened so a pad or the arrow keys reach Resume / Open Launcher / Quit.
+- Testing on Windows: run the package with APPDATA/LOCALAPPDATA pointed at build/hubtest (Recomp Hub reads
+  APPDATA for {appdata}, so both stay isolated). Automated input: quick synthetic key taps and clicks are often
+  missed by the game window (Aurora polls); hold keys ~100 ms. Synthetic mouse clicks reached the menu only
+  sometimes; keyboard navigation is the reliable path.

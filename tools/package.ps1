@@ -1,9 +1,12 @@
 # Assembles a distributable folder (dist/NFLBlitz2003) WITHOUT any game code: the runtime and its
 # libraries plus the files the first start needs to compile the game module from the player's own
 # disc (recompiler, configuration, module headers). Build the runtime first (tools/build.ps1).
-#   powershell -ExecutionPolicy Bypass -File tools/package.ps1 [-Out dist/NFLBlitz2003] [-Zip]
-#   (-Zip also writes <Out>-windows-x64.zip, the release archive: ~17 MB)
-param([string]$Out = "dist/NFLBlitz2003", [switch]$Zip)
+#   powershell -ExecutionPolicy Bypass -File tools/package.ps1 [-Out dist/NFLBlitz2003] [-Launcher <folder>] [-Zip]
+#   (-Zip also writes <Out>-windows-x64.zip, the release archive)
+# -Launcher: an unpacked Recomp Hub release (tools/fetch_launcher.py windows: recomp-hub.exe, LICENSE,
+# THIRD_PARTY_NOTICES.txt), shipped as the game's launcher, launcher.exe: NFLBlitz2003.exe opens it
+# first, and it reads recomp-hub.toml.
+param([string]$Out = "dist/NFLBlitz2003", [string]$Launcher = "", [switch]$Zip)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -23,8 +26,17 @@ foreach ($f in "tools/make_module.ps1", "tools/vsenv.ps1", "tools/gcdisc.py",
                "tools/recomp/analyze.py", "tools/recomp/dol.py", "tools/recomp/ppc.py", "tools/recomp/recomp.py",
                "config/hooks.txt", "config/sdk_symbols.txt", "config/symbols.txt",
                "src/runtime/ctx.h", "src/runtime/func_table.h", "src/runtime/module_abi.h", "src/runtime/module_rt.cpp",
-               "README.md", "recomplauncher.json") {
+               "README.md", "recomplauncher.json", "recomp-hub.toml") {
   Put $f $f
+}
+if ($Launcher) {
+  foreach ($name in "recomp-hub.exe", "LICENSE", "THIRD_PARTY_NOTICES.txt") {
+    if (-not (Test-Path -LiteralPath "$Launcher/$name" -PathType Leaf)) { throw "launcher folder: $name is missing" }
+  }
+  Put "$Launcher/recomp-hub.exe" "launcher.exe"
+  Put "$Launcher/LICENSE" "LICENSE-launcher.txt"
+  # The launcher's About page looks for this name next to it.
+  Put "$Launcher/THIRD_PARTY_NOTICES.txt" "THIRD_PARTY_NOTICES.txt"
 }
 # Third-party notices for the libraries in the runtime.
 Put "extern/aurora/LICENSE" "licenses/aurora.txt"

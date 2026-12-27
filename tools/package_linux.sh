@@ -31,6 +31,18 @@ for f in tools/make_module.sh tools/compile_module.py tools/gcdisc.py \
   put "$f" "$f"
 done
 chmod +x "$out/NFLBlitz2003" "$out/tools/make_module.sh"
+put recomp-hub.toml recomp-hub.toml   # the launcher's description of the game
+# LAUNCHER_DIR: an unpacked Recomp Hub release (tools/fetch_launcher.py linux), shipped as the game's
+# launcher (NFLBlitz2003 opens it first). The game never needs it: ./NFLBlitz2003 --no-launcher plays.
+if [ -n "$LAUNCHER_DIR" ]; then
+  for f in recomp-hub LICENSE THIRD_PARTY_NOTICES.txt; do
+    [ -f "$LAUNCHER_DIR/$f" ] || { echo "launcher folder: $f is missing" >&2; exit 1; }
+  done
+  put "$LAUNCHER_DIR/recomp-hub" launcher
+  put "$LAUNCHER_DIR/LICENSE" LICENSE-launcher.txt
+  put "$LAUNCHER_DIR/THIRD_PARTY_NOTICES.txt" THIRD_PARTY_NOTICES.txt
+  chmod +x "$out/launcher"
+fi
 
 # The compiler for the first-start build: Zig 0.17.0 (MIT; ZIG_DIR, the unpacked official release
 # zig-x86_64-linux-0.17.0), so players need no compiler (SteamOS has none). Only what an

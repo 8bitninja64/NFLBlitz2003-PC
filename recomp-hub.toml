@@ -1,0 +1,353 @@
+# The launcher's description of NFL Blitz 2003 PC (https://github.com/8bitninja64/NFLBlitz2003-PC).
+#
+# tools/package.ps1 and tools/package_linux.sh put this file next to the game's program; the launcher
+# (launcher.exe / launcher, a Recomp Hub release) reads it there. It describes only what the game
+# already does, so the game still runs on its own:
+#   - NFLBlitz2003 --prepare --disc=<disc>  checks the disc and compiles the game code once
+#                                           ("progress <0-1> <text>" lines; src/app/prepare.cpp)
+#   - <data>/module_build/build.done        written when that build is ready
+#   - NFLBlitz2003 --disc=<disc>            plays
+#   - NFLBlitz2003 --version                prints the release tag (v1.5 ...)
+#   - <data>/settings.ini                   the settings the game's own menus write (Esc menu and
+#                                           Options > Recomp Options); same keys and values here
+#   - <data>/Textures/GO3E5D                Dolphin-format texture packs
+# RECOMPLAUNCHER_DATA is not set: the game keeps its normal data folder, so playing through the
+# launcher and starting NFLBlitz2003 directly share the memory card, settings and compiled code.
+# RECOMPLAUNCHER=1 only turns off the game's own updater for runs the launcher starts (one updater
+# per folder; src/app/update_check.cpp managedByLauncher).
+# No game picture, font or sound is in the packages; the launcher keeps its own look in Blitz colours.
+
+schema = 1
+
+[game]
+id = "nfl-blitz-2003"
+name = "NFL Blitz 2003"
+platform = "GameCube"
+developer = "NFL Blitz 2003 PC contributors"
+description = "Native PC port of NFL Blitz 2003 by static recompilation. Bring your own disc: no game data is included or downloaded."
+
+[launch]
+args = ["--disc={input:game}"]
+supports_direct_launch = true
+env = { RECOMPLAUNCHER = "1" }
+
+[launch.windows]
+program = ["NFLBlitz2003.exe"]
+
+[launch.linux]
+program = ["NFLBlitz2003"]
+
+[paths]
+# The same folders the game uses on its own (src/app/main_window.cpp userDataDir).
+data.windows = "{appdata}/NFL Blitz 2003"
+data.linux = "{xdg_data}/NFL Blitz 2003"
+config = "{data}/settings.ini"
+saves = "{data}/USA"
+logs = "{data}/logs"
+mods = "{data}/Textures"
+
+[[inputs]]
+id = "game"
+label = "Your NFL Blitz 2003 disc (GameCube, USA)"
+help = "Choose its disc image: .iso, .rvz, .gcz, .wia or .ciso. The first setup turns the game's code into PC code once; nothing of the game is downloaded."
+kinds = ["file"]
+extensions = ["iso", "gcm", "rvz", "gcz", "wia", "ciso", "nfs"]
+
+[[inputs.known]]
+name = "USA"
+size = 1459978240
+crc32 = "3f4d220c"
+
+[prepare]
+label = "Getting the game ready from your disc (once, a few minutes)"
+progress = "lines"
+
+# Runs again when the disc or the program changes (an update rebuilds the game code).
+[[prepare.steps]]
+id = "code"
+label = "Compiling the game code"
+args = ["--prepare", "--disc={input:game}"]
+done = ["{data}/module_build/build.done"]
+stamp = ["{input:game}"]
+
+# The game's menus: deep blue plates, yellow highlights, capital letters.
+[theme]
+primary = "#1D4E9E"
+accent = "#F5D020"
+background = "#08132B"
+corners = "square"
+selection = "plate"
+capitals = true
+
+[features]
+first_time_setup = true
+updates = true
+mods = true
+graphics_presets = true
+diagnostics = true
+
+[updates]
+provider = "github"
+repository = "8bitninja64/NFLBlitz2003-PC"
+channels = ["stable", "experimental"]
+version_args = ["--version"]
+
+[updates.assets]
+windows = ["NFLBlitz2003-windows-x64.zip"]
+linux = ["NFLBlitz2003-linux-x64.tar.xz"]
+
+# The original game for one run: no texture packs, no cheats.
+[safe_mode]
+description = "Starts the game once without texture packs and cheats. Your choices are restored afterwards."
+config = { "display/texture_packs" = "off", "game/cheats" = "0" }
+
+[diagnostics]
+issues_url = "https://github.com/8bitninja64/NFLBlitz2003-PC/issues"
+logs = ["{data}/logs", "{data}/module_build/build.log"]
+
+# Texture packs in Dolphin's format: every sub-folder of Textures/GO3E5D is read (any depth).
+# The game has no per-pack switch, only "texture_packs" in settings.ini, so a pack is switched off
+# by moving it out of the folder.
+[mods]
+
+[[mods.kinds]]
+id = "textures"
+label = "Texture packs"
+description = "Replacement textures in Dolphin's format (GO3E5D), one folder per pack. Turning a pack off moves it out of the game's folder until you turn it on again. Changes apply at the next start."
+folder = "GO3E5D"
+entries = ["folder"]
+order = "none"
+switch = "display/texture_packs"
+toggle = "move"
+
+[graphics]
+format = "ini"
+
+[[graphics.presets]]
+id = "original"
+label = "Original"
+description = "As on the GameCube: 480 lines, 4:3, no anti-aliasing or texture filtering."
+set = { "display/resolution_scale" = "1", "display/widescreen" = "off", "display/msaa" = "1", "display/anisotropy" = "1" }
+
+[[graphics.presets]]
+id = "performance"
+label = "Performance"
+description = "For integrated graphics and Steam Deck: 960 lines, widescreen, 2x anti-aliasing."
+set = { "display/resolution_scale" = "2", "display/widescreen" = "on", "display/msaa" = "2", "display/anisotropy" = "4" }
+
+[[graphics.presets]]
+id = "balanced"
+label = "Balanced"
+description = "Your window's or screen's resolution, widescreen, 4x anti-aliasing (the game's defaults)."
+set = { "display/resolution_scale" = "0", "display/widescreen" = "on", "display/msaa" = "4", "display/anisotropy" = "16" }
+
+[[graphics.presets]]
+id = "quality"
+label = "Quality"
+description = "1440 lines, widescreen, 8x anti-aliasing. Needs a dedicated graphics card."
+set = { "display/resolution_scale" = "3", "display/widescreen" = "on", "display/msaa" = "8", "display/anisotropy" = "16" }
+
+# Recomp Options: the settings.ini keys of the game's Esc menu and Options > Recomp Options
+# (src/runtime/settings.cpp reads them, hle_recomp_menu.cpp writes them). Values exactly as the game
+# writes them back (on/off, "%g" numbers). Cheats stay in the game's menu: they share one key.
+[options]
+format = "ini"
+reset = true
+
+[[options.categories]]
+id = "display"
+label = "Display"
+help = "Window and picture shape. The game's Esc menu and Options > Recomp Options change the same settings."
+
+[[options.categories.rows]]
+id = "window"
+label = "Window"
+help = "Fullscreen fills your screen. Alt+Enter or F11 switches while playing."
+default = "windowed"
+choices = [
+  { id = "windowed", label = "Windowed", set = { "display/fullscreen" = "off" } },
+  { id = "fullscreen", label = "Fullscreen", set = { "display/fullscreen" = "on" } },
+]
+
+[[options.categories.rows]]
+id = "widescreen"
+label = "Widescreen"
+help = "Wide shows more of the field at the sides. 4:3 is the GameCube's picture."
+default = "on"
+choices = [
+  { id = "on", label = "Wide", set = { "display/widescreen" = "on" } },
+  { id = "off", label = "4:3 (original)", set = { "display/widescreen" = "off" } },
+]
+
+[[options.categories.rows]]
+id = "stretch_menus"
+label = "Menus"
+help = "The front-end menus were drawn for 4:3."
+when = { row = "widescreen", choices = ["on"] }
+default = "fill"
+choices = [
+  { id = "fill", label = "Fill the screen", set = { "display/stretch_menus" = "on" } },
+  { id = "4_3", label = "4:3", set = { "display/stretch_menus" = "off" } },
+]
+
+[[options.categories.rows]]
+id = "hud"
+label = "In-game HUD"
+help = "The score, play select and other 2D in a match."
+when = { row = "widescreen", choices = ["on"] }
+default = "centered"
+choices = [
+  { id = "centered", label = "Centered 4:3", set = { "display/hud" = "centered" } },
+  { id = "stretched", label = "Stretched", set = { "display/hud" = "stretched" } },
+]
+
+[[options.categories.rows]]
+id = "vsync"
+label = "VSync"
+help = "Off: the game keeps its own steady 60 fps. On: your display paces it, which can tear less on some screens. Applies at the next start."
+restart = true
+default = "off"
+choices = [
+  { id = "off", label = "Off", set = { "display/vsync" = "off" } },
+  { id = "on", label = "On", set = { "display/vsync" = "on" } },
+]
+
+[[options.categories.rows]]
+id = "show_fps"
+label = "Show FPS"
+help = "The frame rate in a corner of the screen."
+default = "off"
+choices = [
+  { id = "off", label = "Off", set = { "display/show_fps" = "off" } },
+  { id = "on", label = "On", set = { "display/show_fps" = "on" } },
+]
+
+[[options.categories]]
+id = "graphics"
+label = "Graphics"
+
+[[options.categories.rows]]
+id = "resolution"
+label = "Resolution"
+help = "Window size draws at your window's or screen's resolution. The others draw at that height and scale the picture to the window."
+default = "window"
+choices = [
+  { id = "window", label = "Window size", set = { "display/resolution_scale" = "0" } },
+  { id = "480p", label = "480p (GameCube)", set = { "display/resolution_scale" = "1" } },
+  { id = "960p", label = "960p", set = { "display/resolution_scale" = "2" } },
+  { id = "1440p", label = "1440p", set = { "display/resolution_scale" = "3" } },
+  { id = "1920p", label = "1920p", set = { "display/resolution_scale" = "4" } },
+  { id = "2160p", label = "2160p (4K)", set = { "display/resolution_scale" = "4.5" } },
+  { id = "2880p", label = "2880p", set = { "display/resolution_scale" = "6" } },
+]
+
+[[options.categories.rows]]
+id = "msaa"
+label = "Anti-aliasing"
+help = "Smooths jagged edges (MSAA). Applies at the next start."
+restart = true
+default = "4x"
+choices = [
+  { id = "off", label = "Off", set = { "display/msaa" = "1" } },
+  { id = "2x", label = "2x", set = { "display/msaa" = "2" } },
+  { id = "4x", label = "4x", set = { "display/msaa" = "4" } },
+  { id = "8x", label = "8x", set = { "display/msaa" = "8" } },
+]
+
+[[options.categories.rows]]
+id = "anisotropy"
+label = "Texture filtering"
+help = "Keeps the field's lines and textures sharp at steep angles. Applies at the next start."
+restart = true
+default = "16x"
+choices = [
+  { id = "1x", label = "Off", set = { "display/anisotropy" = "1" } },
+  { id = "2x", label = "2x", set = { "display/anisotropy" = "2" } },
+  { id = "4x", label = "4x", set = { "display/anisotropy" = "4" } },
+  { id = "8x", label = "8x", set = { "display/anisotropy" = "8" } },
+  { id = "16x", label = "16x", set = { "display/anisotropy" = "16" } },
+]
+
+[[options.categories.rows]]
+id = "backend"
+label = "Graphics API"
+help = "Automatic picks one for your PC (Direct3D 11 on Windows). Change it only if the game does not draw. Direct3D is Windows only. Applies at the next start."
+restart = true
+default = "auto"
+choices = [
+  { id = "auto", label = "Automatic", set = { "display/backend" = "auto" } },
+  { id = "d3d11", label = "Direct3D 11", set = { "display/backend" = "d3d11" } },
+  { id = "d3d12", label = "Direct3D 12", set = { "display/backend" = "d3d12" } },
+  { id = "vulkan", label = "Vulkan", set = { "display/backend" = "vulkan" } },
+]
+
+[[options.categories]]
+id = "audio"
+label = "Audio"
+
+[[options.categories.rows]]
+id = "volume"
+label = "Volume"
+help = "Master volume in percent."
+kind = "slider"
+key = "audio/volume"
+min = 0
+max = 100
+step = 10
+default = "100"
+
+[[options.categories.rows]]
+id = "mute"
+label = "Mute"
+default = "off"
+choices = [
+  { id = "off", label = "Off", set = { "audio/mute" = "off" } },
+  { id = "on", label = "On", set = { "audio/mute" = "on" } },
+]
+
+[[options.categories]]
+id = "controls"
+label = "Controls"
+
+[[options.categories.rows]]
+id = "button_glyphs"
+label = "Button prompts"
+help = "The buttons the game's settings menu shows. Automatic follows the controller or keyboard you used last."
+default = "auto"
+choices = [
+  { id = "auto", label = "Automatic", set = { "controls/button_glyphs" = "auto" } },
+  { id = "xbox", label = "Xbox", set = { "controls/button_glyphs" = "xbox" } },
+  { id = "playstation", label = "PlayStation", set = { "controls/button_glyphs" = "playstation" } },
+  { id = "nintendo", label = "Nintendo", set = { "controls/button_glyphs" = "nintendo" } },
+  { id = "gamecube", label = "GameCube", set = { "controls/button_glyphs" = "gamecube" } },
+  { id = "keyboard", label = "Keyboard", set = { "controls/button_glyphs" = "keyboard" } },
+]
+
+[[options.categories]]
+id = "game"
+label = "Game"
+
+[[options.categories.rows]]
+id = "skip_logos"
+label = "Boot movies"
+help = "The logo movies and the football intro when the game starts."
+default = "skip"
+choices = [
+  { id = "skip", label = "Skip them", set = { "game/skip_logos" = "on" } },
+  { id = "play", label = "Play them", set = { "game/skip_logos" = "off" } },
+]
+
+[[options.categories.rows]]
+id = "dump_textures"
+label = "Dump textures"
+help = "Writes the game's textures to a folder while you play, for making texture packs. Applies at the next start."
+restart = true
+default = "off"
+choices = [
+  { id = "off", label = "Off", set = { "display/dump_textures" = "off" } },
+  { id = "on", label = "On", set = { "display/dump_textures" = "on" } },
+]
+
+[[links]]
+label = "Project page"
+url = "https://github.com/8bitninja64/NFLBlitz2003-PC"

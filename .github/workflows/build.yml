@@ -30,7 +30,13 @@ jobs:
         run: powershell -ExecutionPolicy Bypass -File tools/build.ps1 -SkipRecomp -Target blitz
       - name: Package
         shell: pwsh
-        run: powershell -ExecutionPolicy Bypass -File tools/package.ps1 -Zip
+        # The game's launcher (the pinned Recomp Hub release, tools/fetch_launcher.py) opens when NFLBlitz2003.exe starts.
+        run: |
+          $launcher = python -I tools/fetch_launcher.py windows
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          powershell -ExecutionPolicy Bypass -File tools/package.ps1 -Launcher $launcher -Zip
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path dist/NFLBlitz2003/launcher.exe) -or -not (Test-Path dist/NFLBlitz2003/recomp-hub.toml)) { throw "The launcher is missing from the package" }
       - uses: actions/upload-artifact@v5
         with:
           name: NFLBlitz2003-windows-x64-${{ matrix.os }}
@@ -81,7 +87,10 @@ jobs:
           echo "1cbe9df9f27e6b78d14ccbca43b6703a404ef79ef1c463de901d7f088d4e2026  zig.tar.xz" | sha256sum -c
           mkdir -p "$HOME/zig" && tar -C "$HOME/zig" -xJf zig.tar.xz && rm zig.tar.xz
       - name: Package
-        run: BLITZ_MAX_GLIBC=2.35 sh tools/package_linux.sh build/linux-release
+        run: |
+          LAUNCHER_DIR=$(python3 -I tools/fetch_launcher.py linux)
+          LAUNCHER_DIR="$LAUNCHER_DIR" BLITZ_MAX_GLIBC=2.35 sh tools/package_linux.sh build/linux-release
+          test -x dist/NFLBlitz2003/launcher && test -f dist/NFLBlitz2003/recomp-hub.toml
       - uses: actions/upload-artifact@v5
         with:
           name: NFLBlitz2003-linux-x64

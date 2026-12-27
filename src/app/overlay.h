@@ -14,6 +14,7 @@ struct Actions {
   // Lets the player pick another disc image: true when a valid one was saved for the next start;
   // otherwise `message` says why not ("" when the player cancelled).
   bool (*chooseDisc)(std::string* message);
+  void (*openLauncher)();  // closes the game and opens the launcher (shown only when there is one)
 };
 
 void init(const Actions& actions);  // after aurora_initialize (loads the menu fonts)

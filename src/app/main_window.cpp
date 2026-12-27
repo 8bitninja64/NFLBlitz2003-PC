@@ -7,6 +7,7 @@
 #include "log.h"
 #include "first_start.h"
 #include "pad_glyphs.h"
+#include "launcher_link.h"
 #include "prepare.h"
 #include "test_pad.h"
 #include "update_check.h"
@@ -233,10 +234,12 @@ static std::string cacheDir() {
   return dir;
 }
 
-// Under the launcher the log also goes to {data}/logs/NFLBlitz2003.log (the last three runs kept),
-// which the launcher shows and sends with a crash report.
+// Under a launcher the log also goes to {data}/logs/NFLBlitz2003.log (the last three runs kept),
+// which the launcher shows and sends with a problem report. RecompLauncher sets RECOMPLAUNCHER_DATA,
+// the game's own launcher (recomp-hub.toml) RECOMP_HUB_RETURN.
 static void openLauncherLog() {
-  if (!launcherDataDir()) return;
+  const char* hub = getenv("RECOMP_HUB_RETURN");
+  if (!launcherDataDir() && !(hub && *hub)) return;
   namespace fs = std::filesystem;
   std::error_code ec;
   fs::path dir = fs::u8path(userDataDir()) / "logs";
@@ -314,8 +317,14 @@ static void requestQuit() { g_quit = true; }
 static int g_argc = 0;
 static char** g_argv = nullptr;
 static void restartGame() {
+  launcher::forgetWaitingLauncher();  // the new process plays; the launcher waits only for this one
   if (update::restart(g_argc, g_argv)) requestQuit();
   else LOG_ERROR("could not start the game again");
+}
+
+// Menu > Open Launcher: the launcher opens (now or when the game has closed) and the game quits.
+static void openLauncher() {
+  if (launcher::open()) requestQuit();
 }
 
 // Alt+Enter / F11: fullscreen. Esc: opens and closes the settings menu (pauses), unless a key
@@ -565,6 +574,14 @@ static void invalidateShaderCachesOnUpdate(const std::string& dir) {
 int main(int argc, char** argv) {
   g_argc = argc;
   g_argv = argv;
+  if (argc == 2 && !strcmp(argv[1], "--version")) {  // the launcher's update check (recomp-hub.toml version_args)
+    printf("%s\n", update::version());
+    fflush(stdout);
+    return 0;
+  }
+  // Started on its own with no arguments: the launcher next to the game opens instead (packages).
+  launcher::hideConsoleUnderLauncher();
+  if (launcher::openInsteadOfGame(argc, argv)) return 0;
   if (prepare::requested(argc, argv)) {  // RecompLauncher's setup step: compile the game code, no window
     guest::BootOptions boot;
     boot.userDir = userDataDir();
@@ -641,7 +658,7 @@ int main(int argc, char** argv) {
     auto group = aurora::texture::load_replacement_directory(packDir);
     (void)group;
   }
-  overlay::init({setFullscreen, applyDisplay, setVolume, requestQuit, restartGame, chooseDisc});
+  overlay::init({setFullscreen, applyDisplay, setVolume, requestQuit, restartGame, chooseDisc, openLauncher});
   if (st.updateCheck && !getenv("BLITZ_NO_UPDATE_CHECK") && !update::managedByLauncher()) update::checkStart();
   testpad::init();
   if (getenv("BLITZ_TOPMOST")) SDL_SetWindowAlwaysOnTop(aurora_get_window(), true);  // for screenshots
