@@ -146,7 +146,15 @@ DolRecomp, ModernGekko). Aurora is MIT; Dusklight/SMS/Prime decomps and AxioDL/m
   interpolation (blending XF matrices between two game frames) could add frames: weeks of work.
 
 ## Settings menu (overlay.cpp)
-- Esc toggles it (main_window handleHotkeys; not while a key capture or popup wants Esc:
+- Look (2026-12-28, like Tenchu Z's): the launcher's. menu_look.h has the palette Recomp Hub derives from
+  recomp-hub.toml [theme] (change both together), the disc's logo ({data}/launcher/logo.png, made on a worker
+  thread when missing) and the coffee mug (assets/ko-fi, Ko-fi's artwork, embedded by CMake). Everything is
+  sized in g_unit (window height / 800, less when narrow); buttons go through plate(), questions through
+  beginDialog/dialogBack. "Buy me a coffee" shows the launcher's address and QR code (menu_look.cpp, fixed
+  modules: remake them if kCoffeeUrl changes) before opening the browser.
+- Focus requests (SetKeyboardFocusHere) in the window's first frame are lost to ImGui's own; Down from Quit is
+  sent to the coffee button by hand.
+- Esc or F1 toggles it (main_window handleHotkeys; not while a key capture or popup wants Esc:
   overlay::wantsEscape); controllers: Z+Start or the Back button. B / Backspace only moves the highlight
   back to the section list (never closes); choosing a section moves it into the section's options
   (Focus::Content via SetKeyboardFocusHere). Disc section: pickDisc + guest disc check (GO3E5D), saved to

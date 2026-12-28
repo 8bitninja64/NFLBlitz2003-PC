@@ -331,12 +331,12 @@ static void openLauncher() {
   if (launcher::open()) requestQuit();
 }
 
-// Alt+Enter / F11: fullscreen. Esc: opens and closes the settings menu (pauses), unless a key
+// Alt+Enter / F11: fullscreen. Esc or F1: opens and closes the settings menu (pauses), unless a key
 // binding or a popup in the menu is waiting for it.
 static void handleHotkeys() {
   static bool wasDown = false, escWasDown = false;
   const bool* keys = SDL_GetKeyboardState(nullptr);
-  bool esc = keys[SDL_SCANCODE_ESCAPE];
+  bool esc = keys[SDL_SCANCODE_ESCAPE] || keys[SDL_SCANCODE_F1];
   if (esc && !escWasDown && !overlay::wantsEscape()) overlay::toggle();
   escWasDown = esc;
   bool alt = keys[SDL_SCANCODE_LALT] || keys[SDL_SCANCODE_RALT];

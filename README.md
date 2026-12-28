@@ -22,7 +22,7 @@ audio through a host implementation of the GameCube's audio DSP, input through S
 - **Recomp Options in the game's own menus**: Options > Recomp Options (six pages + Reset to Defaults)
   and Pause menu > Recomp Options in a match, drawn with the game's own widgets and sounds; changes are
   saved to `settings.ini` at once
-- **Settings menu** (Esc; pauses the game), fully usable with a controller: settings, key rebinding, disc
+- **Settings menu** (Esc or F1; pauses the game), fully usable with a controller: settings, key rebinding, disc
   choice, updates from GitHub and
   **cheats** — the game's own codes (infinite turbo, big / huge / team big heads, fast passes,
   fast running, power-ups, super field goals, no punting, chrome ball and more) without entering
@@ -131,7 +131,7 @@ Controls > Controller buttons (GameCube controllers keep their own buttons). Key
 | Start | Enter |
 | C-stick | Numpad 8 4 2 6 |
 
-**Menu:** Esc, Z+Start on a GameCube pad, or Back/Select on a PC gamepad opens and closes it. In the
+**Menu:** Esc or F1, Z+Start on a GameCube pad, or Back/Select on a PC gamepad opens and closes it. In the
 menu: D-pad or stick to move, A to choose a section (the highlight moves into its options) or an
 option, B (Backspace) to go back to the section list, L / R to switch sections. Menu > Disc picks
 another disc image. The menu shows the buttons of your controller (Xbox, PlayStation, Nintendo,

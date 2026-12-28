@@ -87,7 +87,14 @@ target_link_libraries(blitz_headless PRIVATE blitz_runtime aurora::gx aurora::vi
 add_library(blitz_gx OBJECT src/runtime/gx_bridge.cpp)
 target_link_libraries(blitz_gx PUBLIC blitz_runtime aurora::core aurora::gx aurora::vi aurora::pad)
 add_executable(blitz src/app/main_window.cpp src/app/overlay.cpp src/app/frame_shot.cpp src/app/update_check.cpp
-  src/app/pad_glyphs.cpp src/app/pad_map.cpp src/app/test_pad.cpp src/app/prepare.cpp src/app/launcher_link.cpp src/app/launcher_art.cpp)
+  src/app/pad_glyphs.cpp src/app/pad_map.cpp src/app/test_pad.cpp src/app/prepare.cpp src/app/launcher_link.cpp src/app/launcher_art.cpp
+  src/app/menu_look.cpp "${CMAKE_BINARY_DIR}/mug_png.cpp")
+# The settings menu's coffee mug (assets/ko-fi/README.md), built into the program.
+file(READ assets/ko-fi/rainbow-mug.png _mug HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _mug "${_mug}")
+file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/mug_png.cpp" CONTENT
+  "extern const unsigned char kMugPng[] = {${_mug}};\nextern const unsigned int kMugPngSize = sizeof(kMugPng);\n" @ONLY)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS assets/ko-fi/rainbow-mug.png)
 # The version the updater compares with the latest GitHub release (CI passes the release tag).
 set(_blitz_version "dev")
 if (DEFINED ENV{BLITZ_VERSION} AND NOT "$ENV{BLITZ_VERSION}" STREQUAL "")

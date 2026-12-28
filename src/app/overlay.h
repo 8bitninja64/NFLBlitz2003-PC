@@ -1,4 +1,4 @@
-// Settings overlay (Esc; Dear ImGui via Aurora) and the FPS counter.
+// Settings overlay (Esc or F1; Dear ImGui via Aurora) and the FPS counter.
 #pragma once
 
 #include <string>
