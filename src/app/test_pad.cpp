@@ -58,7 +58,7 @@ int buttonId(const std::string& n) {
 
 void apply(const Step& s) {
   const bool down = s.action == 0;
-  if (s.button >= 100) SDL_SetJoystickVirtualAxis(g_joy, s.button - 100, down ? 32767 : 0);
+  if (s.button >= 100) SDL_SetJoystickVirtualAxis(g_joy, s.button - 100, down ? 32767 : -32768);  // a trigger rests at the minimum
   else SDL_SetJoystickVirtualButton(g_joy, s.button, down);
   LOG_INFO("vpad: %s %d", down ? "down" : "up", s.button);
 }

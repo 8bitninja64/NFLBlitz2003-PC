@@ -7,6 +7,7 @@
 #include "log.h"
 #include "first_start.h"
 #include "pad_glyphs.h"
+#include "pad_map.h"
 #include "launcher_link.h"
 #include "prepare.h"
 #include "test_pad.h"
@@ -128,7 +129,10 @@ static void initAudio() {
 // Samples host controllers into pad_input and applies the game's rumble requests.
 static void pollPads() {
   PADStatus st[PAD_MAX_CONTROLLERS] = {};
+  padmap::apply();
   PADRead(st);
+  for (int i = 0; i < PAD_MAX_CONTROLLERS; i++)
+    if (st[i].err == PAD_ERR_NONE) padmap::mergeTriggers(i, st[i]);
   padinput::Pad pads[padinput::kPorts];
   unsigned short buttons[4];
   signed char sx[4], sy[4];
@@ -138,13 +142,13 @@ static void pollPads() {
     sx[i] = ok ? st[i].stickX : 0;
     sy[i] = ok ? st[i].stickY : 0;
   }
-  // The Back/View/Select button of a PC gamepad also opens the menu (GameCube pads: Z+Start).
+  // The Back/View/Select button of a PC gamepad (or the player's pad_menu) also opens the menu (GameCube pads: Z+Start).
   static bool backWas = false;
   bool back = false;
   int nGamepads = 0;
   if (SDL_JoystickID* ids = SDL_GetGamepads(&nGamepads)) {
     for (int i = 0; i < nGamepads; i++)
-      if (SDL_Gamepad* gp = SDL_GetGamepadFromID(ids[i])) back |= SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_BACK);
+      if (SDL_Gamepad* gp = SDL_GetGamepadFromID(ids[i])) back |= padmap::menuPressed(gp);
     SDL_free(ids);
   }
   if (back && !backWas) overlay::toggle();

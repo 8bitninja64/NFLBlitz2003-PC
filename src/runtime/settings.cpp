@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <sstream>
 
 namespace settings {
@@ -40,6 +41,27 @@ const char* buttonGlyphsName(ButtonGlyphs g) {
   }
 }
 
+// In the order of PadButton (after None) and PadControl.
+static const char* const kPadButtonNames[] = {"a",    "b",     "x",  "y",  "lb",      "rb",        "lt",        "rt",
+                                              "back", "start", "ls", "rs", "dpad_up", "dpad_down", "dpad_left", "dpad_right"};
+static const char* const kPadControlKeys[] = {"pad_a",     "pad_b",  "pad_x",    "pad_y",    "pad_z",     "pad_l",   "pad_r",
+                                              "pad_start", "pad_up", "pad_down", "pad_left", "pad_right", "pad_menu"};
+static_assert(std::size(kPadButtonNames) == (size_t)PadButton::DpadRight);
+static_assert(std::size(kPadControlKeys) == (size_t)PadControl::Count);
+
+static bool applyPadButton(const std::string& key, const std::string& v) {
+  for (size_t c = 0; c < std::size(kPadControlKeys); c++) {
+    if (key != kPadControlKeys[c]) continue;
+    PadButton b = PadButton::None;
+    for (size_t i = 0; i < std::size(kPadButtonNames); i++)
+      if (v == kPadButtonNames[i]) b = (PadButton)(i + 1);
+    if (b == PadButton::None && !v.empty()) LOG_WARN("settings: %s: unknown button '%s'", key.c_str(), v.c_str());
+    g_settings.padButtons[c] = b;
+    return true;
+  }
+  return false;
+}
+
 static void applySetting(const std::string& key, const std::string& v) {
   Settings& s = g_settings;
   if (key == "disc") s.disc = v;
@@ -64,6 +86,7 @@ static void applySetting(const std::string& key, const std::string& v) {
   else if (key == "window_height") s.windowHeight = atoi(v.c_str());
   else if (key == "volume") s.volume = atoi(v.c_str());
   else if (key == "mute") s.mute = parseBool(v);
+  else if (applyPadButton(key, v)) {}
   else LOG_WARN("settings: unknown key '%s'", key.c_str());
 }
 
@@ -164,7 +187,13 @@ void save() {
       << "\n[controls]\n"
       << "# menu button prompts: auto (the device used last) | xbox | playstation | nintendo | gamecube | keyboard\n"
       << "button_glyphs = " << buttonGlyphsName(s.buttonGlyphs) << "\n"
-      << "\n[audio]\n"
+      << "# controller buttons: pad_a pad_b pad_x pad_y pad_z pad_l pad_r pad_start pad_up pad_down pad_left pad_right\n"
+      << "# (the GameCube control) and pad_menu (this port's menu) = a b x y lb rb lt rt back start ls rs dpad_up\n"
+      << "# dpad_down dpad_left dpad_right (places on an Xbox controller); a missing key is the default\n";
+  for (size_t c = 0; c < std::size(kPadControlKeys); c++)
+    if (s.padButtons[c] != PadButton::None)
+      out << kPadControlKeys[c] << " = " << kPadButtonNames[(size_t)s.padButtons[c] - 1] << "\n";
+  out << "\n[audio]\n"
       << "# percent\n"
       << "volume = " << s.volume << "\n"
       << "mute = " << (s.mute ? "on" : "off") << "\n";

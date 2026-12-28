@@ -134,12 +134,12 @@ void bindingRow(int id, const char* label, s32 scancode) {
 }
 
 // The gamepad table: each GameCube button and what to press for it on the pad (in its own style).
-void padRow(const char* gc, PADButton b, int native = -1) {
+void padRow(const char* gc, PADButton b, bool menu = false) {
   ImGui::TableNextRow();
   ImGui::TableSetColumnIndex(0);
   ImGui::TextUnformatted(gc);
   ImGui::TableSetColumnIndex(1);
-  if (native >= 0) glyphs::drawNative(native);
+  if (menu) glyphs::drawMenuButton();
   else glyphs::drawPad(b);
 }
 
@@ -171,7 +171,7 @@ void drawControls() {
     padRow("L", PAD_TRIGGER_L);
     padRow("R", PAD_TRIGGER_R);
     padRow("Start", PAD_BUTTON_START);
-    if (glyphs::padStyle() != glyphs::Style::GameCube) padRow("Open this menu", PAD_BUTTON_START, SDL_GAMEPAD_BUTTON_BACK);
+    if (glyphs::padStyle() != glyphs::Style::GameCube) padRow("Open this menu", PAD_BUTTON_START, true);
     ImGui::EndTable();
   }
   if (glyphs::xboxPositions()) {
@@ -179,7 +179,7 @@ void drawControls() {
     ImGui::TextWrapped("Buttons keep the GameCube pad's positions: B is the X button, X is the B button.");
     ImGui::PopStyleColor();
   }
-  ImGui::TextDisabled("Z + Start also opens this menu. L and R are the analog triggers.");
+  ImGui::TextDisabled("Z + Start also opens this menu. The launcher's Controls page changes gamepad buttons.");
   ImGui::Separator();
   ImGui::TextUnformatted("Keyboard (player 1):");
   pollCapture();
@@ -545,7 +545,7 @@ void footerHints() {
     hintJoin("+");
     glyphs::draw(PAD_BUTTON_START);
   } else {
-    glyphs::drawNative(SDL_GAMEPAD_BUTTON_BACK);
+    glyphs::drawMenuButton();
   }
   hintAction("close");
 }

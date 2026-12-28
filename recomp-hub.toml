@@ -15,7 +15,7 @@
 # launcher and starting NFLBlitz2003 directly share the memory card, settings and compiled code.
 # RECOMPLAUNCHER=1 only turns off the game's own updater for runs the launcher starts (one updater
 # per folder; src/app/update_check.cpp managedByLauncher).
-# No game picture, font or sound is in the packages; the launcher keeps its own look in Blitz colours.
+# No game picture, font or sound is in the packages: the title art comes from the player's own disc.
 
 schema = 1
 
@@ -328,6 +328,103 @@ choices = [
   { id = "gamecube", label = "GameCube", set = { "controls/button_glyphs" = "gamecube" } },
   { id = "keyboard", label = "Keyboard", set = { "controls/button_glyphs" = "keyboard" } },
 ]
+
+# Controller buttons ([controls] pad_* in settings.ini; src/app/pad_map.cpp). The launcher shows them on a
+# page of their own. Needs Recomp Hub 0.3.0 or newer: older ones refuse kind = "button". The defaults are
+# Aurora's for Xbox controllers; GameCube controllers are never remapped.
+[[options.categories.rows]]
+id = "pad_a"
+label = "GameCube A"
+kind = "button"
+key = "controls/pad_a"
+default = "a"
+
+[[options.categories.rows]]
+id = "pad_b"
+label = "GameCube B"
+help = "On PlayStation and Nintendo controllers, B and X are swapped until you change one of them."
+kind = "button"
+key = "controls/pad_b"
+default = "x"
+
+[[options.categories.rows]]
+id = "pad_x"
+label = "GameCube X"
+help = "On PlayStation and Nintendo controllers, B and X are swapped until you change one of them."
+kind = "button"
+key = "controls/pad_x"
+default = "b"
+
+[[options.categories.rows]]
+id = "pad_y"
+label = "GameCube Y"
+kind = "button"
+key = "controls/pad_y"
+default = "y"
+
+[[options.categories.rows]]
+id = "pad_z"
+label = "GameCube Z"
+kind = "button"
+key = "controls/pad_z"
+default = "rb"
+
+[[options.categories.rows]]
+id = "pad_l"
+label = "GameCube L"
+kind = "button"
+key = "controls/pad_l"
+default = "lt"
+
+[[options.categories.rows]]
+id = "pad_r"
+label = "GameCube R"
+kind = "button"
+key = "controls/pad_r"
+default = "rt"
+
+[[options.categories.rows]]
+id = "pad_start"
+label = "Start"
+kind = "button"
+key = "controls/pad_start"
+default = "start"
+
+[[options.categories.rows]]
+id = "pad_up"
+label = "D-pad up"
+kind = "button"
+key = "controls/pad_up"
+default = "dpad_up"
+
+[[options.categories.rows]]
+id = "pad_down"
+label = "D-pad down"
+kind = "button"
+key = "controls/pad_down"
+default = "dpad_down"
+
+[[options.categories.rows]]
+id = "pad_left"
+label = "D-pad left"
+kind = "button"
+key = "controls/pad_left"
+default = "dpad_left"
+
+[[options.categories.rows]]
+id = "pad_right"
+label = "D-pad right"
+kind = "button"
+key = "controls/pad_right"
+default = "dpad_right"
+
+[[options.categories.rows]]
+id = "pad_menu"
+label = "Settings menu"
+help = "Opens and closes the PC version's settings menu (also Esc, or GameCube Z + Start)."
+kind = "button"
+key = "controls/pad_menu"
+default = "back"
 
 [[options.categories]]
 id = "game"

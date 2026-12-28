@@ -2,6 +2,7 @@
 // the window app. Environment variables override for testing.
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <string>
@@ -12,6 +13,13 @@ enum class Hud2D { Centered, Stretched };
 // Button prompts in the settings menu: Auto follows the device used last (keyboard or the gamepad's type).
 enum class ButtonGlyphs { Auto, Xbox, PlayStation, Nintendo, GameCube, Keyboard };
 const char* buttonGlyphsName(ButtonGlyphs g);
+
+// Controller buttons by their place on an Xbox controller, with the launcher's names in the file (a, lb,
+// dpad_up ...), and the controls they can be given to (keys pad_a ... pad_menu). None: not set, the pad's
+// own default counts and the key is not in the file (src/app/pad_map.cpp).
+enum class PadButton : uint8_t { None, A, B, X, Y, LB, RB, LT, RT, Back, Start, LS, RS, DpadUp, DpadDown, DpadLeft, DpadRight };
+enum class PadControl : uint8_t { A, B, X, Y, Z, L, R, Start, Up, Down, Left, Right, Menu, Count };
+using PadButtons = std::array<PadButton, (size_t)PadControl::Count>;
 
 struct Settings {
   std::string disc;  // path of the user's disc image (remembered after the first pick)
@@ -35,6 +43,7 @@ struct Settings {
   bool dumpTextures = false;  // write the game's textures out (for pack makers)
   // Controls
   ButtonGlyphs buttonGlyphs = ButtonGlyphs::Auto;
+  PadButtons padButtons{};
   // Audio
   int volume = 100;  // percent
   bool mute = false;

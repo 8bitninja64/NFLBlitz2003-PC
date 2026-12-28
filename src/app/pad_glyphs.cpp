@@ -1,5 +1,6 @@
 #include "pad_glyphs.h"
 
+#include "pad_map.h"
 #include "settings.h"
 
 #include <SDL3/SDL_gamepad.h>
@@ -143,6 +144,16 @@ Glyph nativeGlyph(Style s, int native) {
   }
 }
 
+Glyph triggerGlyph(Style s, bool left) {
+  const char* t = s == Style::PlayStation ? (left ? "L2" : "R2") : s == Style::Nintendo ? (left ? "ZL" : "ZR") : (left ? "LT" : "RT");
+  return {t, kGrey, kPill};
+}
+
+Glyph chosenGlyph(Style s, settings::PadButton b) {  // a button the player chose (pad_map)
+  if (b == settings::PadButton::LT || b == settings::PadButton::RT) return triggerGlyph(s, b == settings::PadButton::LT);
+  return nativeGlyph(s, padmap::sdlButton(b));
+}
+
 Glyph gcGlyph(PADButton b) {
   switch (b) {
   case PAD_BUTTON_A: return {"A", IM_COL32(40, 175, 120, 255), kCircle};
@@ -164,12 +175,10 @@ Glyph gcGlyph(PADButton b) {
 Glyph glyphFor(PADButton b, Style s) {
   if (s == Style::Keyboard) return {keyName(b), IM_COL32(225, 228, 236, 255), kKey, IM_COL32(20, 24, 36, 255)};
   if (s == Style::GameCube) return gcGlyph(b);
+  if (const settings::PadButton own = padmap::source(b); own != settings::PadButton::None) return chosenGlyph(s, own);
   const int native = nativeFor(b, s);
-  if (native < 0 && (b == PAD_TRIGGER_L || b == PAD_TRIGGER_R)) {  // digital L/R come from the analog triggers
-    const bool l = b == PAD_TRIGGER_L;
-    const char* t = s == Style::PlayStation ? (l ? "L2" : "R2") : s == Style::Nintendo ? (l ? "ZL" : "ZR") : (l ? "LT" : "RT");
-    return {t, kGrey, kPill};
-  }
+  if (native < 0 && (b == PAD_TRIGGER_L || b == PAD_TRIGGER_R))
+    return triggerGlyph(s, b == PAD_TRIGGER_L);  // digital L/R come from the analog triggers
   return nativeGlyph(s, native);
 }
 
@@ -292,7 +301,11 @@ int activePort() {
 bool xboxPositions() {
   const Style s = padStyle();
   if (s == Style::GameCube) return false;
-  return nativeFor(PAD_BUTTON_B, s) == SDL_GAMEPAD_BUTTON_WEST;
+  const auto place = [s](PADButton b) {
+    const settings::PadButton own = padmap::source(b);
+    return own == settings::PadButton::None ? nativeFor(b, s) : padmap::sdlButton(own);
+  };
+  return place(PAD_BUTTON_B) == SDL_GAMEPAD_BUTTON_WEST && place(PAD_BUTTON_X) == SDL_GAMEPAD_BUTTON_EAST;
 }
 
 Style padStyle() {
@@ -306,14 +319,10 @@ Style padStyle() {
 std::string label(PADButton b) { return glyphFor(b, active()).text; }
 std::string padLabel(PADButton b) { return glyphFor(b, padStyle()).text; }
 void drawPad(PADButton b) { drawGlyph(glyphFor(b, padStyle())); }
-std::string nativeLabel(int sdlButton) {
-  const Style s = padStyle();
-  return nativeGlyph(s == Style::GameCube ? Style::Xbox : s, sdlButton).text;
-}
 void draw(PADButton b) { drawGlyph(glyphFor(b, active())); }
-void drawNative(int sdlButton) {
+void drawMenuButton() {
   const Style s = padStyle();
-  drawGlyph(nativeGlyph(s == Style::GameCube ? Style::Xbox : s, sdlButton));
+  drawGlyph(chosenGlyph(s == Style::GameCube ? Style::Xbox : s, padmap::menuButton()));
 }
 void drawKey(const char* text) { drawGlyph({text, IM_COL32(225, 228, 236, 255), kKey, IM_COL32(20, 24, 36, 255)}); }
 

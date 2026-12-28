@@ -23,13 +23,11 @@ bool xboxPositions();  // padStyle(): the pad uses Aurora's Xbox layout (GC B = 
 // A text label for a GameCube button in the active style ("A", "Cross", "RB", "LT", "K" ...).
 std::string label(PADButton b);
 std::string padLabel(PADButton b);  // in padStyle()
-// The SDL gamepad button (or -1) and its label in the active style ("View", "Share", "-" ...).
-std::string nativeLabel(int sdlButton);
 
 // Draws the badge at text height and advances the cursor (no SameLine after it).
 void draw(PADButton b);
 void drawPad(PADButton b);                // in padStyle()
-void drawNative(int sdlButton);           // an SDL gamepad button in padStyle() (BACK opens the menu)
+void drawMenuButton();                    // the gamepad button that opens the menu, in padStyle()
 void drawKey(const char* text);           // a key cap with this text
 bool hasPad();                            // a gamepad is known (its mapping can be changed)
 int activePort();                         // the port of the pad used last, 0 when unknown

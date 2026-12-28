@@ -339,7 +339,7 @@ RenderWare 801D13C8..80227364.
   release as launcher(.exe) + LICENSE-launcher.txt (GPL-3.0-or-later) + THIRD_PARTY_NOTICES.txt, described by
   recomp-hub.toml next to the game. Recomp Hub >= 0.2.0 names itself "NFL Blitz 2003 Launcher". Player-facing
   text says "the launcher"; the README credits Recomp Hub once. Never change Recomp Hub for this game.
-- tools/fetch_launcher.py windows|linux downloads the pinned release (0.2.0, SHA-256 per asset) into
+- tools/fetch_launcher.py windows|linux downloads the pinned release (0.3.0, SHA-256 per asset) into
   build/launcher/; CI passes it to package.ps1 -Launcher / package_linux.sh LAUNCHER_DIR and fails without it.
 - src/app/launcher_link.cpp: NFLBlitz2003(.exe) with no arguments opens the launcher next to it and exits
   (any argument, e.g. --no-launcher or --disc, or RECOMPLAUNCHER / RECOMPLAUNCHER_DATA / RECOMP_HUB_RETURN /
@@ -365,6 +365,17 @@ RenderWare 801D13C8..80227364.
   CMPR tiles), .wmp WIP = 40-byte piece records chained into sprites, WOM page 0 = placements (sprite record
   index, x, y, layer, scale). Logo/badge are found by their tiles (AttractMode_1808 / _7008). PNGs via zlib
   (ZLIB::ZLIB from Aurora). Upgrading players get the art at the launcher's after-update Set Up (stamp).
+- Controller buttons (Recomp Hub >= 0.3.0; 0.2.0 refuses `kind = "button"`, so the pin and the manifest move
+  together): recomp-hub.toml rows write [controls] pad_a ... pad_right (GameCube controls) and pad_menu (the Esc
+  menu) with Xbox-position names (a lb rt dpad_up ...). src/app/pad_map.cpp applies them to every pad except
+  GameCube ones, from Aurora's defaults each time; a trigger on a control other than L/R is merged after PADRead.
+  A key that is not set stays out of settings.ini and means the pad's own default: Aurora swaps B/X between Xbox
+  and other pads and the launcher shows the Xbox places, so once one of pad_b/pad_x is set the other follows
+  the launcher. The launcher's reset writes only controls that differ. BLITZ_PAD_LOG=1 logs each pad's PAD
+  bits; with BLITZ_VPAD in several windows at once set SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1.
+- Since 0.3.0 a game update through the launcher also replaces the launcher and recomp-hub.toml. Players of
+  v1.5 / v1.5.1 (Recomp Hub 0.2.0) keep their old launcher and manifest until they install one release by hand:
+  say so in the next release's notes.
 - Esc menu panes are ImGuiChildFlags_NavFlattened so a pad or the arrow keys reach Resume / Open Launcher / Quit.
 - Testing on Windows: run the package with APPDATA/LOCALAPPDATA pointed at build/hubtest (Recomp Hub reads
   APPDATA for {appdata}, so both stay isolated). Automated input: quick synthetic key taps and clicks are often
