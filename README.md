@@ -2,6 +2,8 @@
 
 <a href="https://recomplauncher.com/game/nflblitz2003-pc"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
+[**Join 8bitninja64 on Discord**](https://discord.gg/sQuA4pDQE3)
+
 A native Windows and Linux port of **NFL Blitz 2003** (GameCube, USA, GO3E5D) by static
 recompilation: the game's PowerPC executable is translated to C++ from **your own disc image** and
 compiled for your PC. Graphics run on [Aurora](https://github.com/encounter/aurora) (WebGPU/Dawn),
